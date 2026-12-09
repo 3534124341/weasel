@@ -7,19 +7,19 @@
 #include <WeaselUtility.h>
 #include "InstallOptionsDlg.h"
 
-// {A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}
+// {22AAC882-A95E-4578-AE5F-246C34486907}
 static const GUID c_clsidTextService = {
-    0xa3f4cded,
-    0xb1e9,
-    0x41ee,
-    {0x9c, 0xa6, 0x7b, 0x4d, 0xd, 0xe6, 0xcb, 0xa}};
+    0x22aac882,
+    0xa95e,
+    0x4578,
+    {0xae, 0x5f, 0x24, 0x6c, 0x34, 0x48, 0x69, 0x07}};
 
-// {3D02CAB6-2B8E-4781-BA20-1C9267529467}
+// {4F3F6C63-4825-4273-B119-2F2E498F236F}
 static const GUID c_guidProfile = {
-    0x3d02cab6,
-    0x2b8e,
-    0x4781,
-    {0xba, 0x20, 0x1c, 0x92, 0x67, 0x52, 0x94, 0x67}};
+    0x4f3f6c63,
+    0x4825,
+    0x4273,
+    {0xb1, 0x19, 0x2f, 0x2e, 0x49, 0x8f, 0x23, 0x6f}};
 
 #define WEASEL_WER_KEY                            \
   L"SOFTWARE\\Microsoft\\Windows\\Windows Error " \
@@ -481,7 +481,7 @@ int install(const std::wstring& profile, bool silent) {
   }
 
   // persist the installing profile so that uninstall removes the right one
-  const WCHAR PROFILE_KEY[] = L"Software\\Rime\\Weasel";
+  const WCHAR PROFILE_KEY[] = L"Software\\Moonkit\\IME";
   ret = SetRegKeyValue(HKEY_CURRENT_USER, PROFILE_KEY, L"Profile",
                        profile.c_str(), REG_SZ);
   if (FAILED(HRESULT_FROM_WIN32(ret))) {
@@ -538,7 +538,7 @@ int uninstall(bool silent) {
   // 注销输入法
   int retval = 0;
 
-  const WCHAR KEY[] = L"Software\\Rime\\Weasel";
+  const WCHAR KEY[] = L"Software\\Moonkit\\IME";
   HKEY hKey;
   std::wstring profile = L"hans";
   LSTATUS ret = RegOpenKey(HKEY_CURRENT_USER, KEY, &hKey);

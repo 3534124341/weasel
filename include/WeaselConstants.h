@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #define WEASEL_CODE_NAME "Weasel"
-#define WEASEL_REG_KEY L"Software\\Rime\\Weasel"
+#define WEASEL_REG_KEY L"Software\\Moonkit\\IME"
 #define RIME_REG_KEY L"Software\\Rime"
 
 #define STRINGIZE(x) #x

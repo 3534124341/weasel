@@ -34,7 +34,7 @@ static void HMENU2ITfMenu(HMENU hMenu, ITfMenu* pTfMenu) {
   }
 }
 
-static LPCWSTR GetWeaselRegName() {
+static LPCWSTR GetMoonkitRegName() {
   LPCWSTR WEASEL_REG_NAME_;
   if (is_wow64())
     WEASEL_REG_NAME_ = L"Software\\WOW6432Node\\Moonkit\\IME";
@@ -293,7 +293,7 @@ void CLangBarItemButton::SetLangbarStatus(DWORD dwStatus, BOOL fSet) {
 
 std::wstring WeaselTSF::_GetRootDir() {
   std::wstring dir{};
-  RegGetStringValue(HKEY_LOCAL_MACHINE, GetWeaselRegName(), L"WeaselRoot", dir);
+  RegGetStringValue(HKEY_LOCAL_MACHINE, GetMoonkitRegName(), L"MoonkitRoot", dir);
   return dir;
 }
 
@@ -302,8 +302,8 @@ void WeaselTSF::_HandleLangBarMenuSelect(UINT wID) {
   switch (wID) {
     case ID_WEASELTRAY_RERUN_SERVICE:
     case ID_WEASELTRAY_INSTALLDIR:
-      if (RegGetStringValue(HKEY_LOCAL_MACHINE, GetWeaselRegName(),
-                            L"WeaselRoot", dir) == ERROR_SUCCESS) {
+      if (RegGetStringValue(HKEY_LOCAL_MACHINE, GetMoonkitRegName(),
+                            L"MoonkitRoot", dir) == ERROR_SUCCESS) {
         if (wID == ID_WEASELTRAY_RERUN_SERVICE) {
           std::thread th([dir]() {
             ShellExecuteW(NULL, L"open", (dir + L"\\start_service.bat").c_str(),
@@ -330,12 +330,6 @@ void WeaselTSF::_HandleLangBarMenuSelect(UINT wID) {
       break;
     case ID_WEASELTRAY_LOGDIR:
       open(WeaselLogPath().wstring());
-      break;
-    case ID_WEASELTRAY_WIKI:
-      open(L"https://rime.im/docs/");
-      break;
-    case ID_WEASELTRAY_FORUM:
-      open(L"https://rime.im/discuss/");
       break;
     default:
       m_client.TrayCommand(wID);

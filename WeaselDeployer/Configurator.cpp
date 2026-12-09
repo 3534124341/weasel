@@ -34,7 +34,7 @@ RimeLeversApi* GetLeversApi() {
 }
 
 void PrintDictCliUsage() {
-  std::wcerr << L"Usage: WeaselDeployer.exe /dict <command> [arguments]\n"
+  std::wcerr << L"Usage: MoonkitDeployer.exe /dict <command> [arguments]\n"
              << L"Commands:\n"
              << L"  list\n"
              << L"  backup <dict-name>\n"
@@ -76,7 +76,7 @@ void Configurator::Initialize() {
   weasel_traits.distribution_name = distribution_name.c_str();
   weasel_traits.distribution_code_name = WEASEL_CODE_NAME;
   weasel_traits.distribution_version = WEASEL_PRODUCT_VERSION;
-  weasel_traits.app_name = "rime.weasel";
+  weasel_traits.app_name = "moonkit";
   std::string log_dir = WeaselLogPath().u8string();
   weasel_traits.log_dir = log_dir.c_str();
   RimeApi* rime_api = rime_get_api();
@@ -159,7 +159,7 @@ int Configurator::UpdateWorkspace(bool report_errors) {
     if (report_errors) {
       // MessageBox(NULL,
       // L"正在執行另一項部署任務，方纔所做的修改將在輸入法再次啓動後生效。",
-      // L"【小狼毫】", MB_OK | MB_ICONINFORMATION);
+      // L"【Moonkit】", MB_OK | MB_ICONINFORMATION);
       MSG_BY_IDS(IDS_STR_DEPLOYING_RESTARTREQ, IDS_STR_WEASEL,
                  MB_OK | MB_ICONINFORMATION);
     }
@@ -198,7 +198,7 @@ int Configurator::DictManagement() {
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
     LOG(WARNING) << "another deployer process is running; aborting operation.";
     CloseHandle(hMutex);
-    // MessageBox(NULL, L"正在執行另一項部署任務，請稍候再試。", L"【小狼毫】",
+    // MessageBox(NULL, L"正在執行另一項部署任務，請稍候再試。", L"【Moonkit】",
     // MB_OK | MB_ICONINFORMATION);
     MSG_BY_IDS(IDS_STR_DEPLOYING_WAIT, IDS_STR_WEASEL,
                MB_OK | MB_ICONINFORMATION);
@@ -350,7 +350,7 @@ int Configurator::SyncUserData() {
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
     LOG(WARNING) << "another deployer process is running; aborting operation.";
     CloseHandle(hMutex);
-    // MessageBox(NULL, L"正在執行另一項部署任務，請稍候再試。", L"【小狼毫】",
+    // MessageBox(NULL, L"正在執行另一項部署任務，請稍候再試。", L"【Moonkit】",
     // MB_OK | MB_ICONINFORMATION);
     MSG_BY_IDS(IDS_STR_DEPLOYING_WAIT, IDS_STR_WEASEL,
                MB_OK | MB_ICONINFORMATION);

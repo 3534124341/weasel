@@ -125,7 +125,7 @@ LRESULT SwitcherSettingsDialog::OnGetSchemata(WORD, WORD, HWND hWndCtl, BOOL&) {
     DWORD type = 0;
     DWORD data = 0;
     ret =
-        RegQueryValueExW(hKey, L"WeaselRoot", NULL, &type, (LPBYTE)value, &len);
+        RegQueryValueExW(hKey, L"MoonkitRoot", NULL, &type, (LPBYTE)value, &len);
     if (ret == ERROR_SUCCESS && type == REG_SZ) {
       WCHAR parameters[MAX_PATH + 37];
       wcscpy_s<_countof(parameters)>(
@@ -170,7 +170,7 @@ LRESULT SwitcherSettingsDialog::OnOK(WORD, WORD code, HWND, BOOL&) {
       }
     }
     if (count == 0) {
-      // MessageBox(_T("至少要選用一項吧。"), _T("小狼毫不是這般用法"), MB_OK |
+      // MessageBox(_T("至少要選用一項吧。"), _T("Moonkit不是這般用法"), MB_OK |
       // MB_ICONEXCLAMATION);
       MSG_BY_IDS(IDS_STR_ERR_AT_LEAST_ONE_SEL, IDS_STR_NOT_REGULAR,
                  MB_OK | MB_ICONEXCLAMATION);

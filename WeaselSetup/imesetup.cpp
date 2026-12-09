@@ -23,7 +23,7 @@ static const GUID c_guidProfile = {
 
 #define WEASEL_WER_KEY                            \
   L"SOFTWARE\\Microsoft\\Windows\\Windows Error " \
-  L"Reporting\\LocalDumps\\WeaselServer.exe"
+  L"Reporting\\LocalDumps\\MoonkitServer.exe"
 
 BOOL copy_file(const std::wstring& src, const std::wstring& dest) {
   BOOL ret = CopyFile(src.c_str(), dest.c_str(), FALSE);
@@ -171,7 +171,7 @@ static user_language_profile_result update_user_language_profile(
 
   const std::wstring powershell = std::wstring(system_directory) +
                                   L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-  const std::wstring script = directory + L"\\WeaselLanguageProfile.ps1";
+  const std::wstring script = directory + L"\\MoonkitLanguageProfile.ps1";
 
   std::wstring command =
       L"\"" + powershell +
@@ -210,7 +210,7 @@ int install_ime_file(std::wstring& srcPath,
   WCHAR path[MAX_PATH];
   GetModuleFileNameW(GetModuleHandle(NULL), path, _countof(path));
 
-  std::wstring srcFileName = L"weasel";
+  std::wstring srcFileName = L"moonkit";
 
   srcFileName += ext;
   WCHAR drive[_MAX_DRIVE];
@@ -220,7 +220,7 @@ int install_ime_file(std::wstring& srcPath,
   srcPath = std::wstring(drive) + dir + srcFileName;
 
   GetSystemDirectoryW(path, _countof(path));
-  std::wstring destPath = std::wstring(path) + L"\\weasel" + ext;
+  std::wstring destPath = std::wstring(path) + L"\\moonkit" + ext;
 
   int retval = 0;
   // 复制 .dll/.ime 到系统目录
@@ -252,7 +252,7 @@ int install_ime_file(std::wstring& srcPath,
         std::wstring srcPathARM32 = srcPath;
         ireplace_last(srcPathARM32, ext, L"ARM" + ext);
 
-        std::wstring destPathARM32 = std::wstring(sysarm32) + L"\\weasel" + ext;
+        std::wstring destPathARM32 = std::wstring(sysarm32) + L"\\moonkit" + ext;
         if (!copy_file(srcPathARM32, destPathARM32)) {
           MSG_NOT_SILENT_ID_CAP(silent, destPathARM32.c_str(),
                                 IDS_STR_INSTALL_FAILED, MB_ICONERROR | MB_OK);
@@ -262,9 +262,9 @@ int install_ime_file(std::wstring& srcPath,
       }
 
       // Then install the ARM64 (and x64) version.
-      // On ARM64 weasel.dll(ime) is an ARM64X redirection DLL (weaselARM64X).
-      // When loaded, it will be redirected to weaselARM64.dll(ime) on ARM64
-      // processes, and weaselx64.dll(ime) on x64 processes. So we need a total
+      // On ARM64 moonkit.dll(ime) is an ARM64X redirection DLL (moonkitARM64X).
+      // When loaded, it will be redirected to moonkitARM64.dll(ime) on ARM64
+      // processes, and moonkitx64.dll(ime) on x64 processes. So we need a total
       // of three files.
 
       std::wstring srcPathX64 = srcPath;
@@ -287,9 +287,9 @@ int install_ime_file(std::wstring& srcPath,
         return 1;
       }
 
-      // Since weaselARM64X is just a redirector we don't have separate
+      // Since moonkitARM64X is just a redirector we don't have separate
       // profile variants.
-      srcPath = std::wstring(drive) + dir + L"weaselARM64X" + ext;
+      srcPath = std::wstring(drive) + dir + L"moonkitARM64X" + ext;
     } else {
       ireplace_last(srcPath, ext, L"x64" + ext);
     }
@@ -317,7 +317,7 @@ int uninstall_ime_file(const std::wstring& ext,
   WCHAR path[MAX_PATH];
   GetSystemDirectoryW(path, _countof(path));
   std::wstring imePath(path);
-  imePath += L"\\weasel" + ext;
+  imePath += L"\\moonkit" + ext;
   if (func)
     retval += func(imePath, false, false, false, profile, silent);
   delete_file(imePath);
@@ -334,7 +334,7 @@ int uninstall_ime_file(const std::wstring& ext,
     if (is_arm64_machine()) {
       WCHAR sysarm32[MAX_PATH];
       if (get_wow_arm32_system_dir(sysarm32, _countof(sysarm32)) > 0) {
-        std::wstring imePathARM32 = std::wstring(sysarm32) + L"\\weasel" + ext;
+        std::wstring imePathARM32 = std::wstring(sysarm32) + L"\\moonkit" + ext;
         if (func)
           retval += func(imePathARM32, false, true, true, profile, silent);
         delete_file(imePathARM32);
@@ -463,7 +463,7 @@ int install(const std::wstring& profile, bool silent) {
                 _countof(dir), NULL, 0, NULL, 0);
   std::wstring rootDir = std::wstring(drive) + dir;
   rootDir.pop_back();
-  auto ret = SetRegKeyValue(HKEY_LOCAL_MACHINE, WEASEL_REG_KEY, L"WeaselRoot",
+  auto ret = SetRegKeyValue(HKEY_LOCAL_MACHINE, WEASEL_REG_KEY, L"MoonkitRoot",
                             rootDir.c_str(), REG_SZ);
   if (FAILED(HRESULT_FROM_WIN32(ret))) {
     MSG_NOT_SILENT_BY_IDS(silent, IDS_STR_ERRWRITEWEASELROOT,
@@ -471,7 +471,7 @@ int install(const std::wstring& profile, bool silent) {
     return 1;
   }
 
-  const std::wstring executable = L"WeaselServer.exe";
+  const std::wstring executable = L"MoonkitServer.exe";
   ret = SetRegKeyValue(HKEY_LOCAL_MACHINE, WEASEL_REG_KEY, L"ServerExecutable",
                        executable.c_str(), REG_SZ);
   if (FAILED(HRESULT_FROM_WIN32(ret))) {
@@ -578,7 +578,7 @@ int uninstall(bool silent) {
 
   // delete WER register,
   // "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\Windows Error
-  // Reporting\\LocalDumps\\WeaselServer.exe" no WOW64 redirect
+  // Reporting\\LocalDumps\\MoonkitServer.exe" no WOW64 redirect
 
   auto flag_wow64 = is_wow64() ? KEY_WOW64_64KEY : 0;
   RegDeleteKeyEx(HKEY_LOCAL_MACHINE, WEASEL_WER_KEY, flag_wow64, 0);
@@ -595,7 +595,7 @@ bool has_installed() {
   WCHAR path[MAX_PATH];
   GetSystemDirectory(path, _countof(path));
   std::wstring sysPath(path);
-  DWORD attr = GetFileAttributesW((sysPath + L"\\weasel.dll").c_str());
+  DWORD attr = GetFileAttributesW((sysPath + L"\\moonkit.dll").c_str());
   return (attr != INVALID_FILE_ATTRIBUTES &&
           !(attr & FILE_ATTRIBUTE_DIRECTORY));
 }

@@ -120,11 +120,11 @@ if %build_rime% == 0 (
 if %build_commands% == 0 (
   set build_weasel=1
 ))))))
-rem 
-rem quit WeaselServer.exe before building
+rem
+rem quit MoonkitServer.exe before building
 cd /d %WEASEL_ROOT%
-if exist output\weaselserver.exe (
-  output\weaselserver.exe /q
+if exist output\moonkitserver.exe (
+  output\moonkitserver.exe /q
 )
 
 rem build booost
@@ -216,7 +216,7 @@ goto end
 :error
   echo error building weasel...
   exit /b 1
-  
+
 :end
   cd %WEASEL_ROOT%
 

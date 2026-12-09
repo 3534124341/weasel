@@ -229,9 +229,9 @@ LRESULT UIStyleSettingsDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
   style_value_combo_.Attach(GetDlgItem(IDC_STYLE_VALUE_COMBO));
   style_value_edit_.Attach(GetDlgItem(IDC_STYLE_VALUE_EDIT));
   set_style_.Attach(GetDlgItem(IDC_SET_STYLE));
-  preview_context_.preedit = weasel::Text(L"小狼毫pei se\u2038");
-  weasel::TextAttribute preedit_attribute(3, 9, weasel::HIGHLIGHTED);
-  preedit_attribute.range.cursor = 9;
+  preview_context_.preedit = weasel::Text(L"Moonkit pei se\u2038");
+  weasel::TextAttribute preedit_attribute(8, 14, weasel::HIGHLIGHTED);
+  preedit_attribute.range.cursor = 14;
   preview_context_.preedit.attributes.push_back(preedit_attribute);
   preview_context_.cinfo.currentPage = 0;
   preview_context_.cinfo.totalPages = 2;

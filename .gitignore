@@ -21,8 +21,10 @@ compile_commands.json
 /output/*.exe
 /output/rime.dll
 /output/weasel*.dll
+/output/moonkit*.dll
 /output/*.ime
 /output/WeaselLanguageProfile.ps1
+/output/MoonkitLanguageProfile.ps1
 /output/*.txt
 /output/*.bat
 /output/data/essay.txt

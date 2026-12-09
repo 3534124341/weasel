@@ -52,13 +52,13 @@ try {
       '; actual: ' + (Get-LanguageState))
   }
 
-  $installDirectory = (Get-ItemProperty $registryPath).WeaselRoot
-  $setup = Join-Path $installDirectory 'WeaselSetup.exe'
+  $installDirectory = (Get-ItemProperty $registryPath).MoonkitRoot
+  $setup = Join-Path $installDirectory 'MoonkitSetup.exe'
   # /i must replace system DLLs even though the previous TSF install remains.
-  Remove-ItemProperty $registryPath -Name WeaselRoot
+  Remove-ItemProperty $registryPath -Name MoonkitRoot
   Invoke-Setup $setup '/i'
   Write-Output ('After reinstalling: ' + (Get-LanguageState))
-  if ((Get-ItemProperty $registryPath).WeaselRoot -ne $installDirectory) {
+  if ((Get-ItemProperty $registryPath).MoonkitRoot -ne $installDirectory) {
     throw '/i skipped reinstalling the existing text service.'
   }
 

@@ -196,7 +196,12 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
-  if (ascii_mode) {
+  const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  if (ascii_mode && caps_locked) {
+    *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_CAPS), IMAGE_ICON,
+                                GetSystemMetrics(SM_CXSMICON),
+                                GetSystemMetrics(SM_CYSMICON), LR_SHARED);
+  } else if (ascii_mode) {
     if (_style.current_ascii_icon.empty())
       *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_EN), IMAGE_ICON,
                                   GetSystemMetrics(SM_CXSMICON),

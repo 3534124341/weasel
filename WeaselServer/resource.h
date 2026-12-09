@@ -6,6 +6,7 @@
 #define IDI_EN                          101
 #define IDI_ZH                          102
 #define IDI_RELOAD                      103
+#define IDI_CAPS                        104
 #define IDR_MENU_POPUP                  105
 #define IDI_FULL_SHAPE                  106
 #define IDI_HALF_SHAPE                  107

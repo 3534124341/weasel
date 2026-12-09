@@ -3,6 +3,7 @@
 #include "WeaselTSF.h"
 #include <KeyEvent.h>
 #include "CandidateList.h"
+#include "LanguageBar.h"
 
 static weasel::KeyEvent prevKeyEvent;
 static BOOL prevfEaten = FALSE;
@@ -55,6 +56,9 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
       }
       if (keyCountToSimulate)
         keyCountToSimulate--;
+      // 大写锁定状态变化时刷新语言栏图标（中/英/A 三态）
+      if (_pLangBarButton)
+        _pLangBarButton->UpdateWeaselStatus(_status);
     }
 
     prevfEaten = *pfEaten;

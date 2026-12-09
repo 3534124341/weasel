@@ -158,7 +158,7 @@ call_uninstaller:
   ExecWait '"$R1\MoonkitServer.exe" /quit'
   ; Keep TSF profiles during upgrades so Windows does not add a default IME.
   ; Remove registry keys
-  DeleteRegKey HKLM SOFTWARE\Rime
+  DeleteRegKey HKLM "Software\Moonkit\IME"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonkit"
   ; don't redirect on 64 bit system for auto run setting
   ${If} ${IsNativeARM64}
@@ -362,7 +362,7 @@ Section "Uninstall"
   ExecWait '"$INSTDIR\MoonkitSetup.exe" /u'
 
   ; Remove registry keys
-  DeleteRegKey HKLM SOFTWARE\Rime
+  DeleteRegKey HKLM "Software\Moonkit\IME"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Moonkit"
   ; don't redirect on 64 bit system for auto run setting
   ${If} ${IsNativeARM64}

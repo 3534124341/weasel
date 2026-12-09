@@ -5,9 +5,9 @@
 // nasty
 #include <resource.h>
 
-static UINT mode_icon[] = {IDI_ZH, IDI_ZH, IDI_EN, IDI_RELOAD};
+static UINT mode_icon[] = {IDI_ZH, IDI_ZH, IDI_EN, IDI_CAPS, IDI_RELOAD};
 static const WCHAR* mode_label[] = {NULL, /*L"中文"*/ NULL, /*L"西文"*/ NULL,
-                                    L"Under maintenance"};
+                                    NULL, /*L"大写"*/ L"Under maintenance"};
 
 WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
     : m_style(ui.style()),
@@ -89,9 +89,11 @@ void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
     m_disabled = false;
     return;
   }
-  WeaselTrayMode mode = state.disabled     ? DISABLED
-                        : state.ascii_mode ? ASCII
-                                           : ZHUNG;
+  const bool caps_locked = (GetAsyncKeyState(VK_CAPITAL) & 0x0001) != 0;
+  WeaselTrayMode mode = state.disabled                    ? DISABLED
+                        : (state.ascii_mode && caps_locked) ? CAPS
+                        : state.ascii_mode                 ? ASCII
+                                                           : ZHUNG;
   /* change icon, when
           1,mode changed
           2,icon changed

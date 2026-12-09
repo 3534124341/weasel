@@ -57,6 +57,7 @@ class WeaselTrayIcon : public CSystemTray {
     INITIAL,
     ZHUNG,
     ASCII,
+    CAPS,
     DISABLED,
   };
 

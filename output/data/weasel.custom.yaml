@@ -12,6 +12,7 @@ patch:
     comment_font_point: 13
     horizontal: true
     inline_preedit: false
+    show_langbar_text: true
     label_format: "%s."
     layout:
       align_type: center

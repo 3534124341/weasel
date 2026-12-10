@@ -105,7 +105,7 @@ STDMETHODIMP CLangBarItemButton::GetInfo(TF_LANGBARITEMINFO* pInfo) {
   pInfo->dwStyle = TF_LBI_STYLE_BTN_BUTTON | TF_LBI_STYLE_BTN_MENU |
                    TF_LBI_STYLE_SHOWNINTRAY;
   pInfo->ulSort = 1;
-  lstrcpyW(pInfo->szDescription, L"WeaselTSF Button");
+  lstrcpyW(pInfo->szDescription, L"Moonkit Input Mode");
   return S_OK;
 }
 
@@ -156,7 +156,7 @@ STDMETHODIMP CLangBarItemButton::OnClick(TfLBIClick click,
         ascii_mode ? ID_WEASELTRAY_DISABLE_ASCII : ID_WEASELTRAY_ENABLE_ASCII);
     ascii_mode = !ascii_mode;
     if (_pLangBarItemSink) {
-      _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON);
+      _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON | TF_LBI_TEXT);
     }
   } else if (click == TF_LBI_CLK_RIGHT) {
     /* Open menu */
@@ -226,7 +226,17 @@ STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetText(BSTR* pbstrText) {
-  *pbstrText = SysAllocString(L"WeaselTSF Button");
+  const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  const wchar_t* text = L"";
+  if (_style.show_langbar_text) {
+    if (ascii_mode && caps_locked)
+      text = L"A";
+    else if (ascii_mode)
+      text = L"英";
+    else
+      text = L"中";
+  }
+  *pbstrText = SysAllocString(text);
   return (*pbstrText == NULL) ? E_OUTOFMEMORY : S_OK;
 }
 
@@ -265,7 +275,7 @@ void CLangBarItemButton::UpdateWeaselStatus(weasel::Status stat) {
     _current_schema_ascii_icon = _style.current_ascii_icon;
   }
   if (_pLangBarItemSink) {
-    _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON);
+    _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON | TF_LBI_TEXT);
   }
 }
 
@@ -285,7 +295,7 @@ void CLangBarItemButton::SetLangbarStatus(DWORD dwStatus, BOOL fSet) {
   }
 
   if (isChange && _pLangBarItemSink) {
-    _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON);
+    _pLangBarItemSink->OnUpdate(TF_LBI_STATUS | TF_LBI_ICON | TF_LBI_TEXT);
   }
 
   return;

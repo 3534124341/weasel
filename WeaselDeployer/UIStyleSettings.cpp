@@ -354,6 +354,8 @@ bool GetStyleFieldText(const weasel::UIStyle& style,
     *out = style.inline_preedit ? "true" : "false";
   else if (key == "style/display_tray_icon")
     *out = style.display_tray_icon ? "true" : "false";
+  else if (key == "style/show_langbar_text")
+    *out = style.show_langbar_text ? "true" : "false";
   else if (key == "style/ascii_tip_follow_cursor")
     *out = style.ascii_tip_follow_cursor ? "true" : "false";
   else if (key == "style/paging_on_scroll")
@@ -500,6 +502,8 @@ bool SetStyleFieldText(weasel::UIStyle& style,
     style.inline_preedit = truthy;
   else if (key == "style/display_tray_icon")
     style.display_tray_icon = truthy;
+  else if (key == "style/show_langbar_text")
+    style.show_langbar_text = truthy;
   else if (key == "style/ascii_tip_follow_cursor")
     style.ascii_tip_follow_cursor = truthy;
   else if (key == "style/paging_on_scroll")

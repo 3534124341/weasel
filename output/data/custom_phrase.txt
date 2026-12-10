@@ -1,0 +1,4 @@
+Moonkit	moonkit	100
+月光工具包	moonkit	100
+小狼毫定制版	moonkit	90
+月影输入法	moonkit	80

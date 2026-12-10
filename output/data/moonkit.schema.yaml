@@ -1,0 +1,17 @@
+# Moonkit schema
+# encoding: utf-8
+
+__include: luna_pinyin_simp.schema:/
+
+__patch:
+  - translator/dictionary: moonkit
+  - translator/prism: moonkit
+
+schema:
+  schema_id: moonkit
+  name: Moonkit
+  version: "0.1.0"
+  author:
+    - Moonkit
+  description: |
+    Moonkit 简化字输入方案，基于朙月拼音，使用 Moonkit 专属词库。

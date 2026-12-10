@@ -305,6 +305,17 @@ program_files:
   WriteRegDWORD HKLM "${REG_UNINST_KEY}" "NoRepair" 1
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
+  ; Use an isolated user data directory so official Weasel settings cannot leak in.
+  WriteRegStr HKCU "Software\Moonkit\IME" "RimeUserDir" "$APPDATA\Rime\Moonkit"
+  CreateDirectory "$APPDATA\Rime\Moonkit"
+  SetOutPath "$APPDATA\Rime\Moonkit"
+  File "data\default.custom.yaml"
+  File "data\weasel.custom.yaml"
+  File "data\moonkit.schema.yaml"
+  File "data\moonkit.dict.yaml"
+  File "data\custom_phrase.txt"
+  SetOutPath $INSTDIR
+
   ; run as user...
   IfSilent deploy_silently
   ExecWait "$INSTDIR\MoonkitDeployer.exe /install"

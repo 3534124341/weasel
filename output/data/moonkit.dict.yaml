@@ -1,0 +1,21 @@
+# Rime dictionary
+# encoding: utf-8
+
+---
+name: moonkit
+version: "0.1.4"
+sort: by_weight
+use_preset_vocabulary: true
+import_tables:
+  - luna_pinyin
+...
+
+月光工具包	yue guang gong ju bao	1000000
+小狼毫定制版	xiao lang hao ding zhi ban	900000
+月影输入法	yue ying shu ru fa	800000
+月亮	yue liang	500000
+工具包	gong ju bao	500000
+韵	yun	500000
+小狼毫	xiao lang hao	500000
+输入法	shu ru fa	500000
+定制	ding zhi	500000

@@ -83,7 +83,7 @@ bool ClientImpl::ClearComposition() {
 bool ClientImpl::SelectCandidateOnCurrentPage(size_t index) {
   if (!_Active())
     return false;
-  LRESULT ret = _SendMessage(WEASEL_IPC_SELECT_CANDIDATE_ON_CURRENT_PAGE, index,
+  LRESULT ret = _SendMessage(WEASEL_IPC_SELECT_CANDIDATE_ON_CURRENT_PAGE, static_cast<DWORD>(index),
                              session_id);
   return ret != 0;
 }
@@ -92,7 +92,7 @@ bool ClientImpl::HighlightCandidateOnCurrentPage(size_t index) {
   if (!_Active())
     return false;
   LRESULT ret = _SendMessage(WEASEL_IPC_HIGHLIGHT_CANDIDATE_ON_CURRENT_PAGE,
-                             index, session_id);
+                             static_cast<DWORD>(index), session_id);
   return ret != 0;
 }
 
@@ -147,7 +147,7 @@ void ClientImpl::StartSession() {
     return;
 
   _WriteClientInfo();
-  UINT ret = _SendMessage(WEASEL_IPC_START_SESSION, 0, 0);
+  UINT ret = static_cast<UINT>(_SendMessage(WEASEL_IPC_START_SESSION, 0, 0));
   session_id = ret;
 }
 
@@ -170,7 +170,7 @@ bool ClientImpl::Echo() {
   if (!_Active())
     return false;
 
-  UINT serverEcho = _SendMessage(WEASEL_IPC_ECHO, 0, session_id);
+  UINT serverEcho = static_cast<UINT>(_SendMessage(WEASEL_IPC_ECHO, 0, session_id));
   return (serverEcho == session_id);
 }
 

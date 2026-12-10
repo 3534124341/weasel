@@ -596,7 +596,7 @@ void D2D::InitDpiInfo() {
     m_dpiY = m_dpiX = 96.0f;
   }
   m_dpiScaleFontPoint = m_dpiY / 72.0f;
-  m_dpiScaleLayout = m_dpiY / 96.0;
+  m_dpiScaleLayout = m_dpiY / 96.0f;
   if (m_dpiScaleFontPoint != oldDpiScaleFontPoint ||
       m_dpiScaleLayout != oldDpiScaleLayout) {
     std::lock_guard<std::mutex> lk(cacheMutex);
@@ -1015,9 +1015,9 @@ HRESULT D2D::FillGeometry(const CRect& rect,
   HRESULT hr;
   if (to_blur) {
     CRect rc = rect;
-    rc.OffsetRect(m_dpiScaleLayout * m_style.shadow_offset_x,
-                  m_dpiScaleLayout * m_style.shadow_offset_y);
-    CreateRoundedRectanglePath(rc, radius, roundInfo, pGeometry);
+    rc.OffsetRect(static_cast<int>(m_dpiScaleLayout * m_style.shadow_offset_x),
+                  static_cast<int>(m_dpiScaleLayout * m_style.shadow_offset_y));
+    CreateRoundedRectanglePath(rc, static_cast<float>(radius), roundInfo, pGeometry);
     ComPtr<ID2D1BitmapRenderTarget> bitmapRenderTarget;
     hr = dc->CreateCompatibleRenderTarget(&bitmapRenderTarget);
     if (FAILED(hr)) {
@@ -1048,7 +1048,7 @@ HRESULT D2D::FillGeometry(const CRect& rect,
     // Draw the blurred rounded rectangle onto the main render target
     dc->DrawImage(blurEffect.Get());
   } else {
-    hr = CreateRoundedRectanglePath(rect, radius, roundInfo, pGeometry);
+    hr = CreateRoundedRectanglePath(rect, static_cast<float>(radius), roundInfo, pGeometry);
     if (FAILED(hr)) {
       DEBUG << "CreateRoundedRectanglePath failed: " << HRESULTToString(hr);
       return hr;

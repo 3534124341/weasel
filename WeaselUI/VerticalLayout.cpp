@@ -194,9 +194,9 @@ void weasel::VerticalLayout::DoLayout() {
       auto& labelRect = _candidateLabelRects[i];
       auto& textRect = _candidateTextRects[i];
       auto& commentRect = _candidateCommentRects[i];
-      labelRect.OffsetRect(right - labelRect.right, 0);
+      labelRect.OffsetRect(static_cast<int>(right - labelRect.right), 0);
       textRect.OffsetRect(labelRect.left - _style.spacing - textRect.right, 0);
-      commentRect.OffsetRect(left - commentRect.left, 0);
+      commentRect.OffsetRect(static_cast<int>(left - commentRect.left), 0);
     }
   }
   // calc roundings start

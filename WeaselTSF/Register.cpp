@@ -36,7 +36,7 @@ BOOL RegisterProfiles() {
 
   const auto text_service_desc = get_weasel_ime_name();
   const WCHAR* text_service_desc_str = text_service_desc.c_str();
-  ULONG text_service_desc_len = text_service_desc.size() * sizeof(wchar_t);
+  ULONG text_service_desc_len = static_cast<ULONG>(text_service_desc.size() * sizeof(wchar_t));
 
   WCHAR achIconFile[MAX_PATH];
   ULONG cchIconFile =
@@ -199,7 +199,7 @@ BOOL RegisterServer() {
 #endif
 
       fRet &= RegSetValueExA(hSubKey, NULL, 0, REG_SZ, (BYTE*)achFileName,
-                             (strlen(achFileName) + 1) * sizeof(char)) ==
+                             static_cast<DWORD>((strlen(achFileName) + 1) * sizeof(char))) ==
               ERROR_SUCCESS;
       fRet &= RegSetValueExA(hSubKey, c_szModelName, 0, REG_SZ,
                              (BYTE*)TEXTSERVICE_MODEL,

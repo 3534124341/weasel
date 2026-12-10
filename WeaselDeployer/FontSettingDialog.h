@@ -76,7 +76,7 @@ struct D2D {
           fontFaceStrVector[0], wregex(STYLEORWEIGHT, wregex::icase), L"");
       HR(m_pDWriteFactory->CreateTextFormat(
           _mainFontFace.c_str(), NULL, fontWeight, fontStyle,
-          DWRITE_FONT_STRETCH_NORMAL, font_point * 96 / 72.0, L"",
+          DWRITE_FONT_STRETCH_NORMAL, static_cast<FLOAT>(font_point * 96 / 72.0), L"",
           reinterpret_cast<IDWriteTextFormat**>(
               _pTextFormat.ReleaseAndGetAddressOf())));
 
@@ -171,8 +171,8 @@ struct D2D {
     HR(m_pD2DFactory->CreateHwndRenderTarget(
         D2D1::RenderTargetProperties(),
         D2D1::HwndRenderTargetProperties(
-            m_hWnd, D2D1::SizeU(scale * (m_rect.right - m_rect.left),
-                                scale * (m_rect.bottom - m_rect.top))),
+            m_hWnd, D2D1::SizeU(static_cast<UINT32>(scale * (m_rect.right - m_rect.left)),
+                                static_cast<UINT32>(scale * (m_rect.bottom - m_rect.top)))),
         &m_pRenderTarget));
 
     // 创建画刷

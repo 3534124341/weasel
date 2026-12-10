@@ -482,7 +482,7 @@ void WeaselPanel::DoPaint() {
     if (should_draw_background) {
       CRect& rc = m_layout->GetContentRect();
       IsToRoundStruct roundInfo;
-      _HighlightRect(rc, DPI_SCALE(m_style.round_corner_ex),
+      _HighlightRect(rc, static_cast<float>(DPI_SCALE(m_style.round_corner_ex)),
                      DPI_SCALE(m_style.border), m_style.back_color,
                      m_style.shadow_color, m_style.border_color, roundInfo);
     }
@@ -521,8 +521,8 @@ void WeaselPanel::DoPaint() {
         auto iconRect = m_layout->GetStatusIconRect();
         if (m_istorepos)
           iconRect.OffsetRect(0, m_offsety_preedit);
-        D2D1_RECT_F iconRectf = D2D1::RectF(iconRect.left, iconRect.top,
-                                            iconRect.right, iconRect.bottom);
+        D2D1_RECT_F iconRectf = D2D1::RectF(static_cast<FLOAT>(iconRect.left), static_cast<FLOAT>(iconRect.top),
+                                            static_cast<FLOAT>(iconRect.right), static_cast<FLOAT>(iconRect.bottom));
         m_pD2D->dc->DrawBitmap(pBitmap.Get(), iconRectf);
       }
     }
@@ -590,7 +590,7 @@ bool WeaselPanel::_DrawPreedit(const Text& text, bool isPreedit) {
         CRect rc_hib = rc_hi;
         rc_hib.InflateRect(padx, pady);
         const IsToRoundStruct& roundInfo = m_layout->GetTextRoundInfo();
-        _HighlightRect(rc_hib, DPI_SCALE(m_style.round_corner),
+        _HighlightRect(rc_hib, static_cast<float>(DPI_SCALE(m_style.round_corner)),
                        DPI_SCALE(m_style.border), m_style.hilited_back_color,
                        m_style.hilited_shadow_color, 0, roundInfo);
         _TextOut(rc_hi, hilited_str, hilited_str.length(),
@@ -676,7 +676,7 @@ bool WeaselPanel::_DrawCandidates() {
                               uint32_t border_color, uint32_t border = 0) {
     auto rect = _GetInflatedCandRect(i);
     const IsToRoundStruct& roundInfo = m_layout->GetRoundInfo(i);
-    _HighlightRect(rect, DPI_SCALE(m_style.round_corner), DPI_SCALE(border),
+    _HighlightRect(rect, static_cast<float>(DPI_SCALE(m_style.round_corner)), static_cast<uint32_t>(DPI_SCALE(border)),
                    back_color, shadow_color, border_color, roundInfo);
   };
   for (auto i = 0; i < m_candidateCount; i++) {
@@ -782,7 +782,7 @@ bool WeaselPanel::_DrawCandidates() {
         mark_radius = mkrc.Width() / 2;
       }
       IsToRoundStruct roundInfo;
-      _HighlightRect(mkrc, mark_radius, 0, m_style.hilited_mark_color, 0, 0,
+      _HighlightRect(mkrc, static_cast<float>(mark_radius), 0, m_style.hilited_mark_color, 0, 0,
                      roundInfo);
     }
   }
@@ -800,7 +800,7 @@ void WeaselPanel::_TextOut(CRect& rc,
 
   ComPtr<IDWriteTextLayout> pTextLayout;
   HRESULT hr = m_pD2D->m_pWriteFactory->CreateTextLayout(
-      text.c_str(), cch, pTextFormat.Get(), rc.Width(), rc.Height(),
+      text.c_str(), static_cast<UINT32>(cch), pTextFormat.Get(), static_cast<FLOAT>(rc.Width()), static_cast<FLOAT>(rc.Height()),
       reinterpret_cast<IDWriteTextLayout**>(pTextLayout.GetAddressOf()));
   if (FAILED(hr) || !pTextLayout)
     return;
@@ -848,10 +848,10 @@ void WeaselPanel::_HighlightRect(const RECT& rect,
     radius = DPI_SCALE(m_style.round_corner_ex) - DPI_SCALE(border) / 2.0f;
   // draw shadow
   if (COLORNOTTRANSPARENT(shadow_color) && DPI_SCALE(m_style.shadow_radius))
-    m_pD2D->FillGeometry(rect, shadow_color, radius, roundInfo, true);
+    m_pD2D->FillGeometry(rect, shadow_color, static_cast<uint32_t>(radius), roundInfo, true);
   // draw back color
   if (COLORNOTTRANSPARENT(back_color))
-    m_pD2D->FillGeometry(rect, back_color, radius, roundInfo);
+    m_pD2D->FillGeometry(rect, back_color, static_cast<uint32_t>(radius), roundInfo);
   // draw border
   if (COLORNOTTRANSPARENT(border_color) && border) {
     float hb = -(float)border / 2;
@@ -859,7 +859,7 @@ void WeaselPanel::_HighlightRect(const RECT& rect,
     HR(m_pD2D->CreateRoundedRectanglePath(rect, radius + hb, roundInfo,
                                           pGeometry));
     m_pD2D->SetBrushColor(border_color);
-    m_pD2D->dc->DrawGeometry(pGeometry.Get(), m_pD2D->m_pBrush.Get(), border);
+    m_pD2D->dc->DrawGeometry(pGeometry.Get(), m_pD2D->m_pBrush.Get(), static_cast<FLOAT>(border));
   }
 }
 
@@ -1185,8 +1185,9 @@ LRESULT WeaselPanel::OnLeftClickDown(UINT uMsg, WPARAM wParam, LPARAM lParam) {
       }
     }
     // select by click relative actions
-    for (size_t i = 0; i < m_candidateCount && i < MAX_CANDIDATES_COUNT; ++i) {
-      auto rect = _GetInflatedCandRect(i);
+    for (size_t i = 0; i < static_cast<size_t>(m_candidateCount) &&
+                       i < MAX_CANDIDATES_COUNT; ++i) {
+      auto rect = _GetInflatedCandRect(static_cast<int>(i));
       if (rect.PtInRect(point)) {
         m_bar_scale = 0.8f;
         //  modify highlighted

@@ -862,11 +862,11 @@ LRESULT PASCAL CSystemTray::WindowProc(HWND hWnd,
 
   // Animation timer
   if (message == WM_TIMER && wParam == pTrayIcon->GetTimerID())
-    return pTrayIcon->OnTimer(wParam);
+    return pTrayIcon->OnTimer(static_cast<UINT>(wParam));
 
   // Settings changed
   if (message == WM_SETTINGCHANGE && wParam == pTrayIcon->GetTimerID())
-    return pTrayIcon->OnSettingChange(wParam, (LPCTSTR)lParam);
+    return pTrayIcon->OnSettingChange(static_cast<UINT>(wParam), (LPCTSTR)lParam);
 
   // Is the message from the icon for this TrayIcon?
   if (message == pTrayIcon->GetCallbackMessage())

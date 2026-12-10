@@ -16,7 +16,7 @@ void static OpenFolderAndSelectItem(std::wstring filepath) {
   std::vector<LPITEMIDLIST> v;
   v.push_back(ILCreateFromPath(filepath.c_str()));
 
-  SHOpenFolderAndSelectItems(folder, v.size(), (LPCITEMIDLIST*)v.data(), 0);
+  SHOpenFolderAndSelectItems(folder, static_cast<UINT>(v.size()), (LPCITEMIDLIST*)v.data(), 0);
 
   for (auto idl : v) {
     ILFree(idl);

@@ -33,9 +33,9 @@ void SwitcherSettingsDialog::Populate() {
           recruited.find(info) == recruited.end()) {
         recruited.insert(info);
         std::wstring itemwstr = u8tow(item.name);
-        schema_list_.AddItem(k, 0, itemwstr.c_str());
-        schema_list_.SetItemData(k, (DWORD_PTR)info);
-        schema_list_.SetCheckState(k, TRUE);
+        schema_list_.AddItem(static_cast<int>(k), 0, itemwstr.c_str());
+        schema_list_.SetItemData(static_cast<int>(k), (DWORD_PTR)info);
+        schema_list_.SetCheckState(static_cast<int>(k), TRUE);
         ++k;
         break;
       }
@@ -47,8 +47,8 @@ void SwitcherSettingsDialog::Populate() {
     if (recruited.find(info) == recruited.end()) {
       recruited.insert(info);
       std::wstring itemwstr = u8tow(item.name);
-      schema_list_.AddItem(k, 0, itemwstr.c_str());
-      schema_list_.SetItemData(k, (DWORD_PTR)info);
+      schema_list_.AddItem(static_cast<int>(k), 0, itemwstr.c_str());
+      schema_list_.SetItemData(static_cast<int>(k), (DWORD_PTR)info);
       ++k;
     }
   }

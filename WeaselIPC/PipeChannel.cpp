@@ -70,7 +70,7 @@ HANDLE PipeChannelBase::_TryConnect() {
 
 size_t PipeChannelBase::_WritePipe(HANDLE pipe, size_t s, char* b) {
   DWORD lwritten;
-  if (!::WriteFile(pipe, b, s, &lwritten, NULL) || lwritten <= 0) {
+  if (!::WriteFile(pipe, b, static_cast<DWORD>(s), &lwritten, NULL) || lwritten <= 0) {
     _ThrowLastError;
   }
   ::FlushFileBuffers(pipe);
@@ -87,13 +87,13 @@ void PipeChannelBase::_FinalizePipe(HANDLE& p) {
 
 void PipeChannelBase::_Receive(HANDLE pipe, LPVOID msg, size_t rec_len) {
   DWORD lread;
-  BOOL success = ::ReadFile(pipe, msg, rec_len, &lread, NULL);
+  BOOL success = ::ReadFile(pipe, msg, static_cast<DWORD>(rec_len), &lread, NULL);
   if (!success) {
     _ThrowIfNot(ERROR_MORE_DATA);
 
     auto ctx = _GetContext();
     memset(ctx->buffer.get(), 0, buff_size);
-    success = ::ReadFile(pipe, ctx->buffer.get(), buff_size, &lread, NULL);
+    success = ::ReadFile(pipe, ctx->buffer.get(), static_cast<DWORD>(buff_size), &lread, NULL);
     if (!success) {
       _ThrowLastError;
     }
@@ -105,7 +105,7 @@ HANDLE PipeChannelBase::_ConnectServerPipe(std::wstring& pn) {
   HANDLE pipe =
       CreateNamedPipe(pn.c_str(), PIPE_ACCESS_DUPLEX,
                       PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT,
-                      PIPE_UNLIMITED_INSTANCES, buff_size, buff_size, 0, sa);
+                      PIPE_UNLIMITED_INSTANCES, static_cast<DWORD>(buff_size), static_cast<DWORD>(buff_size), 0, sa);
   if (pipe == INVALID_HANDLE_VALUE || !::ConnectNamedPipe(pipe, NULL)) {
     _ThrowLastError;
   }

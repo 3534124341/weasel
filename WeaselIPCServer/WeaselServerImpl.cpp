@@ -114,10 +114,10 @@ LRESULT ServerImpl::OnCommand(UINT uMsg,
   UINT uID = LOWORD(wParam);
   switch (uID) {
     case ID_WEASELTRAY_ENABLE_ASCII:
-      m_pRequestHandler->SetOption(lParam, "ascii_mode", true);
+      m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode", true);
       return 0;
     case ID_WEASELTRAY_DISABLE_ASCII:
-      m_pRequestHandler->SetOption(lParam, "ascii_mode", false);
+      m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode", false);
       return 0;
     default:;
   }
@@ -387,7 +387,7 @@ DWORD ServerImpl::OnChangePage(WEASEL_IPC_COMMAND uMsg,
 
 #define END_MAP_PIPE_MSG_HANDLE(__result) \
   }                                       \
-  __result = _result;                     \
+  __result = static_cast<DWORD>(_result);                     \
   }
 
 template <typename _Resp>
@@ -429,7 +429,7 @@ void PipeServer::Listen(ServerHandler const& handler) {
       pipe = _ConnectServerPipe(pname);
       boost::thread th(
           [&handler, pipe, this] { _ProcessPipeThread(pipe, handler); });
-    } catch (DWORD ex) {
+    } catch (DWORD) {
       _FinalizePipe(pipe);
     }
     boost::this_thread::interruption_point();

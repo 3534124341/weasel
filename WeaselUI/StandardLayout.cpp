@@ -213,7 +213,7 @@ bool StandardLayout::_IsHighlightOverCandidateWindow(const CRect& rc) {
   if (!_pD2D || !_pD2D->d2Factory)
     return false;
   ComPtr<ID2D1PathGeometry> bgPathGeometry;
-  HR(_pD2D->CreateRoundedRectanglePath(_bgRect, _style.round_corner_ex,
+  HR(_pD2D->CreateRoundedRectanglePath(_bgRect, static_cast<float>(_style.round_corner_ex),
                                        IsToRoundStruct(), bgPathGeometry));
   // check if the center of arcs is out of _bgRect
   auto offset = _style.round_corner * 0.414213562f;

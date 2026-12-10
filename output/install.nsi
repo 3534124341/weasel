@@ -218,6 +218,12 @@ Section "Moonkit"
   CopyFiles $TEMP\moonkit-backup\*.* $INSTDIR\data
   RMDir /r $TEMP\moonkit-backup
 
+  ; Migrate user dictionaries from the legacy shared Rime directory.
+  IfFileExists "$APPDATA\Rime\*.userdb" 0 user_migration_done
+  CreateDirectory "$APPDATA\Rime\Moonkit"
+  CopyFiles "$APPDATA\Rime\*.userdb" "$APPDATA\Rime\Moonkit"
+user_migration_done:
+
 program_files:
   File "LICENSE.txt"
   File "README.txt"

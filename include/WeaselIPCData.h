@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include <boost/archive/archive_exception.hpp>
 #include <boost/serialization/vector.hpp>
 #include <boost/serialization/string.hpp>
 
@@ -451,7 +452,6 @@ void serialize(Archive& ar, weasel::UIStyle& s, const unsigned int version) {
   ar & s.mark_text;
   ar & s.preedit_type;
   ar & s.display_tray_icon;
-  ar & s.show_langbar_text;
   ar & s.ascii_tip_follow_cursor;
   ar & s.current_zhung_icon;
   ar & s.current_ascii_icon;
@@ -511,6 +511,16 @@ void serialize(Archive& ar, weasel::UIStyle& s, const unsigned int version) {
   ar & s.client_caps;
   ar & s.baseline;
   ar & s.linespacing;
+  // Appended last so older TSF clients can ignore it safely.  A new client
+  // loading an old style archive keeps the default value instead of failing.
+  if (Archive::is_loading::value) {
+    try {
+      ar & s.show_langbar_text;
+    } catch (const boost::archive::archive_exception&) {
+    }
+  } else {
+    ar & s.show_langbar_text;
+  }
 }
 
 template <typename Archive>

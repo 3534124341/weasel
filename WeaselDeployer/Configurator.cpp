@@ -129,10 +129,10 @@ int Configurator::Run(bool installing) {
   RimeSwitcherSettings* switcher_settings = api->switcher_settings_init();
   UIStyleSettings ui_style_settings;
 
-  bool skip_switcher_settings =
-      installing && !api->is_first_run((RimeCustomSettings*)switcher_settings);
-  bool skip_ui_style_settings =
-      installing && !api->is_first_run(ui_style_settings.settings());
+  // Moonkit ships a fixed style.  Do not show the generic Weasel configuration
+  // dialogs during install or from the tray; only deploy the bundled settings.
+  bool skip_switcher_settings = true;
+  bool skip_ui_style_settings = true;
 
   (skip_switcher_settings ||
    configure_switcher(api, switcher_settings, &reconfigured)) &&

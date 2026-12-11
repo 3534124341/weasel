@@ -179,8 +179,6 @@ call_uninstaller:
   SetShellVarContext all
   Delete  "$SMPROGRAMS\$(DISPLAYNAME)\*.*"
   RMDir  "$SMPROGRAMS\$(DISPLAYNAME)"
-  ; Prompt reboot
-  SetRebootFlag true
   Sleep 800
 
 done:
@@ -345,10 +343,6 @@ program_files:
   GoTo end
   end:
 
-  ; Prompt reboot
-  StrCmp $0 "Upgrade" 0 +2
-  SetRebootFlag true
-
 SectionEnd
 
 ; Optional section (can be disabled by the user)
@@ -400,8 +394,5 @@ Section "Uninstall"
   SetShellVarContext all
   Delete  "$SMPROGRAMS\$(DISPLAYNAME)\*.*"
   RMDir  "$SMPROGRAMS\$(DISPLAYNAME)"
-
-  ; Prompt reboot
-  SetRebootFlag true
 
 SectionEnd

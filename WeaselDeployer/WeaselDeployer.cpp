@@ -26,7 +26,8 @@ static int ShowHelp() {
         L"/dict backup <dict> - Backup a user dictionary\n"
         L"/dict restore <file> - Restore a user dictionary snapshot\n"
         L"/dict export <dict> <file> - Export a user dictionary\n"
-        L"/dict import <dict> <file> - Import a user dictionary");
+        L"/dict import <dict> <file> - Import a user dictionary\n"
+        L"/langbar on|off - Show or hide CN/EN/A text");
     MessageBox(NULL, help.c_str(), L"Weasel Deployer",
                MB_ICONINFORMATION | MB_OK);
   } else {
@@ -135,6 +136,13 @@ static int Run(int argc, wchar_t* argv[]) {
 
   if (IsOption(args.front(), L"/deploy") && args.size() == 1) {
     return configurator.UpdateWorkspace();
+  }
+
+  if (IsOption(args.front(), L"/langbar") && args.size() == 2) {
+    if (IsOption(args[1], L"on"))
+      return configurator.SetLangbarText(true);
+    if (IsOption(args[1], L"off"))
+      return configurator.SetLangbarText(false);
   }
 
   if (IsOption(args.front(), L"/dict")) {

@@ -15,4 +15,5 @@ class Configurator {
   int DictManagement();
   int DictManagement(const std::vector<std::wstring>& args);
   int SyncUserData();
+  int SetLangbarText(bool show);
 };

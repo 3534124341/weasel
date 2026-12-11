@@ -9,7 +9,7 @@
 
 static const DWORD LANGBARITEMSINK_COOKIE = 0x42424242;
 
-static void HMENU2ITfMenu(HMENU hMenu, ITfMenu* pTfMenu) {
+static void HMENU2ITfMenu(HMENU hMenu, ITfMenu* pTfMenu, UINT skipId = 0) {
   /* NOTE: Only limited functions are supported */
   int N = GetMenuItemCount(hMenu);
   for (int i = 0; i < N; i++) {
@@ -19,6 +19,8 @@ static void HMENU2ITfMenu(HMENU hMenu, ITfMenu* pTfMenu) {
     mii.dwTypeData = NULL;
     if (GetMenuItemInfo(hMenu, i, TRUE, &mii)) {
       UINT id = mii.wID;
+      if (id == skipId)
+        continue;
       if (mii.fType == MFT_SEPARATOR)
         pTfMenu->AddMenuItem(id, TF_LBMENUF_SEPARATOR, NULL, NULL, NULL, 0,
                              NULL);
@@ -172,6 +174,10 @@ STDMETHODIMP CLangBarItemButton::OnClick(TfLBIClick click,
         menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP));
       }
       HMENU popupMenu = GetSubMenu(menu, 0);
+      const UINT obsoleteId = _style.show_langbar_text
+                                  ? ID_WEASELTRAY_HIDE_LANGBAR_TEXT
+                                  : ID_WEASELTRAY_SHOW_LANGBAR_TEXT;
+      DeleteMenu(popupMenu, obsoleteId, MF_BYCOMMAND);
       UINT wID = TrackPopupMenuEx(
           popupMenu, TPM_NONOTIFY | TPM_RETURNCMD | TPM_HORPOSANIMATION, pt.x,
           pt.y, hwnd, NULL);
@@ -185,7 +191,9 @@ STDMETHODIMP CLangBarItemButton::OnClick(TfLBIClick click,
 STDMETHODIMP CLangBarItemButton::InitMenu(ITfMenu* pMenu) {
   HMENU menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP));
   HMENU popupMenu = GetSubMenu(menu, 0);
-  HMENU2ITfMenu(popupMenu, pMenu);
+  HMENU2ITfMenu(popupMenu, pMenu,
+                _style.show_langbar_text ? ID_WEASELTRAY_HIDE_LANGBAR_TEXT
+                                         : ID_WEASELTRAY_SHOW_LANGBAR_TEXT);
   DestroyMenu(menu);
   return S_OK;
 }
@@ -340,6 +348,14 @@ void WeaselTSF::_HandleLangBarMenuSelect(UINT wID) {
       break;
     case ID_WEASELTRAY_LOGDIR:
       open(WeaselLogPath().wstring());
+      break;
+    case ID_WEASELTRAY_SHOW_LANGBAR_TEXT:
+    case ID_WEASELTRAY_HIDE_LANGBAR_TEXT:
+      _cand->style().show_langbar_text =
+          (wID == ID_WEASELTRAY_SHOW_LANGBAR_TEXT);
+      if (_pLangBarButton)
+        _pLangBarButton->UpdateWeaselStatus(_status);
+      m_client.TrayCommand(wID);
       break;
     default:
       m_client.TrayCommand(wID);

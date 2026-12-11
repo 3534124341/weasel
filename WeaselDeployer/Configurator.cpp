@@ -147,6 +147,32 @@ int Configurator::Run(bool installing) {
   return 0;
 }
 
+int Configurator::SetLangbarText(bool show) {
+  RimeModule* levers = rime_get_api()->find_module("levers");
+  if (!levers)
+    return 1;
+  RimeLeversApi* api = (RimeLeversApi*)levers->get_api();
+  if (!api)
+    return 1;
+
+  UIStyleSettings ui_style_settings;
+  RimeCustomSettings* settings = ui_style_settings.settings();
+  if (!api->load_settings(settings))
+    return 1;
+
+  weasel::UIStyle style;
+  if (!ui_style_settings.LoadPreviewStyle(&style))
+    return 1;
+  if (style.show_langbar_text != show) {
+    if (!api->customize_bool(settings, "style/show_langbar_text",
+                             show ? True : False))
+      return 1;
+    if (!api->save_settings(settings))
+      return 1;
+  }
+  return UpdateWorkspace(false);
+}
+
 int Configurator::UpdateWorkspace(bool report_errors) {
   HANDLE hMutex = CreateMutex(NULL, TRUE, L"WeaselDeployerMutex");
   if (!hMutex) {

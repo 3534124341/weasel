@@ -69,6 +69,14 @@ void WeaselServerApp::SetupMenuHandlers() {
   m_server.AddMenuHandler(
       ID_WEASELTRAY_SYNC,
       std::bind(execute, dir / L"MoonkitDeployer.exe", std::wstring(L"/sync")));
+  m_server.AddMenuHandler(
+      ID_WEASELTRAY_SHOW_LANGBAR_TEXT,
+      std::bind(execute, dir / L"MoonkitDeployer.exe",
+                std::wstring(L"/langbar on")));
+  m_server.AddMenuHandler(
+      ID_WEASELTRAY_HIDE_LANGBAR_TEXT,
+      std::bind(execute, dir / L"MoonkitDeployer.exe",
+                std::wstring(L"/langbar off")));
   m_server.AddMenuHandler(ID_WEASELTRAY_INSTALLDIR, std::bind(explore, dir));
   m_server.AddMenuHandler(ID_WEASELTRAY_USERCONFIG,
                           std::bind(explore, WeaselUserDataPath()));

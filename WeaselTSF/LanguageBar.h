@@ -45,6 +45,4 @@ class CLangBarItemButton : public ITfLangBarItemButton, public ITfSource {
   weasel::UIStyle& _style;
   std::wstring _current_schema_zhung_icon;
   std::wstring _current_schema_ascii_icon;
-  HICON m_text_icon;
-  wchar_t m_text_label;
 };

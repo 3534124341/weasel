@@ -78,6 +78,17 @@ class WeaselTrayIcon : public CSystemTray {
 
   void Refresh(const WeaselTrayIconState& state);
 
+  static LRESULT CALLBACK StatusWndProc(HWND hwnd,
+                                        UINT msg,
+                                        WPARAM wParam,
+                                        LPARAM lParam);
+  void CreateStatusWindow();
+  void UpdateStatusWindow(const WeaselTrayIconState& state);
+  void DestroyStatusWindow();
+
+  HWND m_status_wnd;
+  wchar_t m_status_label;
+
   weasel::UIStyle& m_style;
   weasel::Status& m_status;
   WeaselTrayMode m_mode;

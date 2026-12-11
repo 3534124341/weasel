@@ -51,13 +51,61 @@ static bool open(const std::wstring& path) {
                                   SW_SHOWNORMAL) > 32;
 }
 
+static HICON CreateLangbarTextIcon(wchar_t ch) {
+  const int size = GetSystemMetrics(SM_CXSMICON);
+  HDC screen = GetDC(NULL);
+  HDC dc = CreateCompatibleDC(screen);
+  BITMAPINFO bmi = {0};
+  bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+  bmi.bmiHeader.biWidth = size;
+  bmi.bmiHeader.biHeight = size;
+  bmi.bmiHeader.biPlanes = 1;
+  bmi.bmiHeader.biBitCount = 32;
+  bmi.bmiHeader.biCompression = BI_RGB;
+  void* bits = NULL;
+  HBITMAP color = CreateDIBSection(screen, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+  HBITMAP old_color = (HBITMAP)SelectObject(dc, color);
+  RECT rect = {0, 0, size, size};
+  HBRUSH background = CreateSolidBrush(RGB(240, 247, 241));
+  FillRect(dc, &rect, background);
+  DeleteObject(background);
+  HFONT font = CreateFontW(-size + 2, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                           DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                           ANTIALIASED_QUALITY, DEFAULT_PITCH,
+                           L"Microsoft YaHei");
+  HFONT old_font = (HFONT)SelectObject(dc, font);
+  SetBkMode(dc, TRANSPARENT);
+  SetTextColor(dc, RGB(23, 49, 31));
+  DrawTextW(dc, &ch, 1, &rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+  SelectObject(dc, old_font);
+  DeleteObject(font);
+  SelectObject(dc, old_color);
+  DeleteDC(dc);
+
+  HDC mask_dc = CreateCompatibleDC(screen);
+  HBITMAP mask = CreateCompatibleBitmap(screen, size, size);
+  HBITMAP old_mask = (HBITMAP)SelectObject(mask_dc, mask);
+  BitBlt(mask_dc, 0, 0, size, size, NULL, 0, 0, BLACKNESS);
+  SelectObject(mask_dc, old_mask);
+  DeleteDC(mask_dc);
+  ReleaseDC(NULL, screen);
+
+  ICONINFO info = {0};
+  info.fIcon = TRUE;
+  info.hbmColor = color;
+  info.hbmMask = mask;
+  return CreateIconIndirect(&info);
+}
+
 CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
                                        REFGUID guid,
                                        weasel::UIStyle& style)
     : _status(0),
       _style(style),
       _current_schema_zhung_icon(),
-      _current_schema_ascii_icon() {
+      _current_schema_ascii_icon(),
+      m_text_icon(NULL),
+      m_text_label(0) {
   DllAddRef();
 
   _pLangBarItemSink = NULL;
@@ -68,6 +116,8 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
 }
 
 CLangBarItemButton::~CLangBarItemButton() {
+  if (m_text_icon)
+    DestroyIcon(m_text_icon);
   DllRelease();
 }
 
@@ -205,6 +255,19 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
   const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  const wchar_t label =
+      (ascii_mode && caps_locked) ? L'A' : (ascii_mode ? L'英' : L'中');
+  if (m_text_icon == NULL || m_text_label != label) {
+    if (m_text_icon)
+      DestroyIcon(m_text_icon);
+    m_text_icon = CreateLangbarTextIcon(label);
+    m_text_label = label;
+  }
+  if (m_text_icon) {
+    *phIcon = m_text_icon;
+    return S_OK;
+  }
+
   if (ascii_mode && caps_locked) {
     *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_CAPS), IMAGE_ICON,
                                 GetSystemMetrics(SM_CXSMICON),

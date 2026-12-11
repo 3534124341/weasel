@@ -84,7 +84,6 @@ class WeaselTrayIcon : public CSystemTray {
   std::wstring m_schema_zhung_icon;
   std::wstring m_schema_ascii_icon;
   bool m_disabled;
-  HICON m_text_icon;
 
   // Guarded by m_state_mutex.
   bool m_refresh_enabled = true;

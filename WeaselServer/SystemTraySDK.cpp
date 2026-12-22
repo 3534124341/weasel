@@ -55,8 +55,6 @@ static char THIS_FILE[] = __FILE__;
 // The option here is to maintain a list of all TrayIcon windows,
 // and iterate through them, instead of only allowing a single
 // TrayIcon per application
-CSystemTray* CSystemTray::m_pThis = NULL;
-
 const UINT_PTR CSystemTray::m_nTimerID = 4567;
 UINT CSystemTray::m_nMaxTooltipLength = 64;  // This may change...
 const UINT CSystemTray::m_nTaskbarCreatedMsg =
@@ -90,11 +88,6 @@ CSystemTray::CSystemTray(
 }
 
 void CSystemTray::Initialise() {
-  // If maintaining a list of all TrayIcon windows (instead of
-  // only allowing a single TrayIcon per application) then add
-  // this TrayIcon to the list
-  m_pThis = this;
-
   memset(&m_tnd, 0, sizeof(m_tnd));
   m_bEnabled = FALSE;
   m_bHidden = TRUE;
@@ -110,6 +103,7 @@ void CSystemTray::Initialise() {
 
   m_hTargetWnd = NULL;
   m_uCreationFlags = 0;
+  m_uMenuResourceID = 0;
 
 #ifdef SYSTEMTRAY_USEW2K
   OSVERSIONINFOEX osInfo = {0};
@@ -191,6 +185,10 @@ BOOL CSystemTray::Create(HINSTANCE hInst,
   m_hWnd = ::CreateWindow(TRAYICON_CLASS, _T(""), WS_POPUP, CW_USEDEFAULT,
                           CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, NULL, 0,
                           hInst, 0);
+  if (m_hWnd != NULL) {
+    ::SetWindowLongPtrW(m_hWnd, GWLP_USERDATA,
+                        reinterpret_cast<LONG_PTR>(this));
+  }
 
   // load up the NOTIFYICONDATA structure
   // m_tnd.cbSize = sizeof(NOTIFYICONDATA);
@@ -253,11 +251,14 @@ BOOL CSystemTray::Create(HINSTANCE hInst,
 
   m_uCreationFlags =
       m_tnd.uFlags;  // Store in case we need to recreate in OnTaskBarCreate
+  m_uMenuResourceID = uID;
 
   BOOL bResult = TRUE;
   if (!m_bHidden || m_bWin2K) {
     bResult = Shell_NotifyIcon(NIM_ADD, &m_tnd);
-    m_bShowIconPending = m_bHidden = m_bRemoved = !bResult;
+    m_bRemoved = !bResult;
+    m_bHidden = bHidden || !bResult;
+    m_bShowIconPending = !bHidden && !bResult;
   }
 
 #ifdef SYSTEMTRAY_USEW2K
@@ -300,8 +301,10 @@ BOOL CSystemTray::AddIcon() {
     m_tnd.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     if (!Shell_NotifyIcon(NIM_ADD, &m_tnd))
       m_bShowIconPending = TRUE;
-    else
+    else {
       m_bRemoved = m_bHidden = FALSE;
+      m_bShowIconPending = FALSE;
+    }
   }
   return (m_bRemoved == FALSE);
 }
@@ -349,7 +352,8 @@ BOOL CSystemTray::ShowIcon() {
     m_tnd.uFlags = NIF_STATE;
     m_tnd.dwState = 0;
     m_tnd.dwStateMask = NIS_HIDDEN;
-    Shell_NotifyIcon(NIM_MODIFY, &m_tnd);
+    if (Shell_NotifyIcon(NIM_MODIFY, &m_tnd))
+      m_bHidden = FALSE;
   } else
 #endif
     AddIcon();
@@ -681,7 +685,10 @@ BOOL CSystemTray::SetMenuDefaultItem(UINT uItem, BOOL bByPos) {
   m_DefaultMenuItemID = uItem;
   m_DefaultMenuItemByPos = bByPos;
 
-  HMENU hMenu = ::LoadMenu(m_hInstance, MAKEINTRESOURCE(m_tnd.uID));
+  HMENU hMenu = ::LoadMenu(m_hInstance,
+                           MAKEINTRESOURCE(m_uMenuResourceID
+                                               ? m_uMenuResourceID
+                                               : m_tnd.uID));
   if (!hMenu)
     return FALSE;
 
@@ -774,7 +781,10 @@ LRESULT CSystemTray::OnTrayNotification(WPARAM wParam, LPARAM lParam) {
   if (LOWORD(lParam) == WM_RBUTTONUP)
 #endif
   {
-    HMENU hMenu = ::LoadMenu(m_hInstance, MAKEINTRESOURCE(m_tnd.uID));
+    HMENU hMenu = ::LoadMenu(m_hInstance,
+                             MAKEINTRESOURCE(m_uMenuResourceID
+                                                 ? m_uMenuResourceID
+                                                 : m_tnd.uID));
     if (!hMenu)
       return 0;
 
@@ -820,7 +830,10 @@ LRESULT CSystemTray::OnTrayNotification(WPARAM wParam, LPARAM lParam) {
 
     UINT uItem;
     if (m_DefaultMenuItemByPos) {
-      HMENU hMenu = ::LoadMenu(m_hInstance, MAKEINTRESOURCE(m_tnd.uID));
+      HMENU hMenu = ::LoadMenu(m_hInstance,
+                               MAKEINTRESOURCE(m_uMenuResourceID
+                                                   ? m_uMenuResourceID
+                                                   : m_tnd.uID));
       if (!hMenu)
         return 0;
 
@@ -844,10 +857,9 @@ LRESULT PASCAL CSystemTray::WindowProc(HWND hWnd,
                                        UINT message,
                                        WPARAM wParam,
                                        LPARAM lParam) {
-  // The option here is to maintain a list of all TrayIcon windows,
-  // and iterate through them. If you do this, remove these 3 lines.
-  CSystemTray* pTrayIcon = m_pThis;
-  if (pTrayIcon->GetSafeHwnd() != hWnd)
+  CSystemTray* pTrayIcon = reinterpret_cast<CSystemTray*>(
+      ::GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+  if (pTrayIcon == NULL)
     return ::DefWindowProc(hWnd, message, wParam, lParam);
 
   // If maintaining a list of TrayIcon windows, then the following...

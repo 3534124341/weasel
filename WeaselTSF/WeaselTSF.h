@@ -169,6 +169,7 @@ class WeaselTSF : public ITfTextInputProcessorEx,
   BOOL _InitThreadFocusSink();
   void _UninitThreadFocusSink();
   DWORD _dwThreadFocusSinkCookie;
+  DWORD _dwProfileSinkCookie = TF_INVALID_COOKIE;
 
   BOOL _InitTextEditSink(com_ptr<ITfDocumentMgr> pDocMgr);
 
@@ -232,6 +233,8 @@ class WeaselTSF : public ITfTextInputProcessorEx,
 
   /* IME status */
   weasel::Status _status;
+  bool _profile_active = false;
+  bool _thread_has_focus = false;
 
   // guidatom for the display attibute.
   TfGuidAtom _gaDisplayAttributeInput;

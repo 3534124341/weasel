@@ -257,6 +257,20 @@ DWORD ServerImpl::OnFocusIn(WEASEL_IPC_COMMAND uMsg,
   return 0;
 }
 
+DWORD ServerImpl::OnInputMethodStatus(WEASEL_IPC_COMMAND, DWORD active,
+                                      DWORD thread_id) {
+  // Marshal to the UI thread; never call Shell_NotifyIcon on a pipe worker.
+  PostMessage(WM_WEASEL_INPUT_METHOD_STATUS, active, thread_id);
+  return 0;
+}
+
+LRESULT ServerImpl::OnInputMethodStatusMessage(UINT, WPARAM active,
+                                               LPARAM thread_id, BOOL&) {
+  if (m_inputMethodStatusCallback)
+    m_inputMethodStatusCallback(static_cast<DWORD>(thread_id), active != 0);
+  return 0;
+}
+
 DWORD ServerImpl::OnFocusOut(WEASEL_IPC_COMMAND uMsg,
                              DWORD wParam,
                              DWORD lParam) {
@@ -396,6 +410,7 @@ void ServerImpl::HandlePipeMessage(PipeMessage pipe_msg, _Resp resp) {
 
   MAP_PIPE_MSG_HANDLE(pipe_msg.Msg, pipe_msg.wParam, pipe_msg.lParam)
   PIPE_MSG_HANDLE(WEASEL_IPC_ECHO, OnEcho)
+  PIPE_MSG_HANDLE(WEASEL_IPC_INPUT_METHOD_STATUS, OnInputMethodStatus)
   PIPE_MSG_HANDLE(WEASEL_IPC_START_SESSION, OnStartSession)
   PIPE_MSG_HANDLE(WEASEL_IPC_END_SESSION, OnEndSession)
   PIPE_MSG_HANDLE(WEASEL_IPC_PROCESS_KEY_EVENT, OnKeyEvent)
@@ -484,6 +499,10 @@ void Server::AddMenuHandler(UINT uID, CommandHandler handler) {
 
 void Server::SetTrayRefreshCallback(std::function<void()> callback) {
   m_pImpl->SetTrayRefreshCallback(callback);
+}
+
+void Server::SetInputMethodStatusCallback(std::function<void(DWORD, bool)> callback) {
+  m_pImpl->SetInputMethodStatusCallback(std::move(callback));
 }
 
 HWND Server::GetHWnd() {

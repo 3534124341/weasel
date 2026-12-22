@@ -66,6 +66,8 @@ STDMETHODIMP WeaselTSF::QueryInterface(REFIID riid, void** ppvObject) {
     *ppvObject = (ITfEditSession*)this;
   else if (IsEqualIID(riid, IID_ITfThreadFocusSink))
     *ppvObject = (ITfThreadFocusSink*)this;
+  else if (IsEqualIID(riid, IID_ITfActiveLanguageProfileNotifySink))
+    *ppvObject = (ITfActiveLanguageProfileNotifySink*)this;
   else if (IsEqualIID(riid, IID_ITfDisplayAttributeProvider))
     *ppvObject = (ITfDisplayAttributeProvider*)this;
 
@@ -97,7 +99,11 @@ STDMETHODIMP WeaselTSF::Activate(ITfThreadMgr* pThreadMgr,
 }
 
 STDMETHODIMP WeaselTSF::Deactivate() {
+  _profile_active = false;
+  m_client.ReportInputMethodStatus(false);
   m_client.EndSession();
+
+  _UninitThreadFocusSink();
 
   _InitTextEditSink(com_ptr<ITfDocumentMgr>());
 
@@ -162,7 +168,11 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
   if (!_InitThreadFocusSink())
     goto ExitError;
 
+  _profile_active = true;
+  _thread_has_focus = GetWindowThreadProcessId(GetForegroundWindow(), NULL) ==
+                      GetCurrentThreadId();
   _EnsureServerConnected();
+  m_client.ReportInputMethodStatus(_thread_has_focus);
 
   return S_OK;
 
@@ -172,6 +182,8 @@ ExitError:
 }
 
 STDMETHODIMP WeaselTSF::OnSetThreadFocus() {
+  _thread_has_focus = true;
+  m_client.ReportInputMethodStatus(_profile_active);
   std::wstring _ToggleImeOnOpenClose{};
   RegGetStringValue(HKEY_CURRENT_USER, L"Software\\Moonkit\\IME",
                     L"ToggleImeOnOpenClose", _ToggleImeOnOpenClose);
@@ -186,6 +198,8 @@ STDMETHODIMP WeaselTSF::OnSetThreadFocus() {
   return S_OK;
 }
 STDMETHODIMP WeaselTSF::OnKillThreadFocus() {
+  _thread_has_focus = false;
+  m_client.ReportInputMethodStatus(false);
   _AbortComposition();
   return S_OK;
 }
@@ -197,24 +211,43 @@ BOOL WeaselTSF::_InitThreadFocusSink() {
                                  (ITfThreadFocusSink*)this,
                                  &_dwThreadFocusSinkCookie)))
     return FALSE;
+  if (FAILED(pSource->AdviseSink(IID_ITfActiveLanguageProfileNotifySink,
+                                 (ITfActiveLanguageProfileNotifySink*)this,
+                                 &_dwProfileSinkCookie)))
+    return FALSE;
   return TRUE;
 }
 void WeaselTSF::_UninitThreadFocusSink() {
+  if (!_pThreadMgr)
+    return;
   com_ptr<ITfSource> pSource;
   if (FAILED(_pThreadMgr->QueryInterface(&pSource)))
     return;
-  if (FAILED(pSource->UnadviseSink(_dwThreadFocusSinkCookie)))
-    return;
+  if (_dwThreadFocusSinkCookie != TF_INVALID_COOKIE) {
+    pSource->UnadviseSink(_dwThreadFocusSinkCookie);
+    _dwThreadFocusSinkCookie = TF_INVALID_COOKIE;
+  }
+  if (_dwProfileSinkCookie != TF_INVALID_COOKIE) {
+    pSource->UnadviseSink(_dwProfileSinkCookie);
+    _dwProfileSinkCookie = TF_INVALID_COOKIE;
+  }
 }
 
 STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
                                     REFGUID guidProfile,
                                     BOOL isActivated) {
-  if (!IsEqualCLSID(clsid, c_clsidTextService)) {
+  if (IsEqualCLSID(clsid, c_clsidTextService)) {
+    _profile_active = isActivated != FALSE;
+  } else if (isActivated) {
+    // TSF notifies this sink about other keyboard profiles too. When another
+    // profile becomes active, clear this thread's Moonkit state immediately.
+    _profile_active = false;
+  } else {
     return S_OK;
   }
 
-  if (isActivated) {
+  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  if (IsEqualCLSID(clsid, c_clsidTextService) && isActivated) {
     _ShowLanguageBar(TRUE);
     _UpdateLanguageBar(_status);
   } else {
@@ -233,6 +266,7 @@ void WeaselTSF::_Reconnect() {
   if (ok) {
     _UpdateLanguageBar(_status);
   }
+  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
 }
 
 static unsigned int retry = 0;

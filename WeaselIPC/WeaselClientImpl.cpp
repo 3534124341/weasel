@@ -138,6 +138,10 @@ void ClientImpl::FocusOut() {
   _SendMessage(WEASEL_IPC_FOCUS_OUT, 0, session_id);
 }
 
+void ClientImpl::ReportInputMethodStatus(bool active) {
+  _SendMessage(WEASEL_IPC_INPUT_METHOD_STATUS, active, GetCurrentThreadId());
+}
+
 void ClientImpl::TrayCommand(UINT menuId) {
   _SendMessage(WEASEL_IPC_TRAY_COMMAND, menuId, session_id);
 }
@@ -254,6 +258,10 @@ void Client::FocusIn() {
 
 void Client::FocusOut() {
   m_pImpl->FocusOut();
+}
+
+void Client::ReportInputMethodStatus(bool active) {
+  m_pImpl->ReportInputMethodStatus(active);
 }
 
 void Client::StartSession() {

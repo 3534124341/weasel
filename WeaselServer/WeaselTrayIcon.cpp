@@ -9,113 +9,23 @@ static UINT mode_icon[] = {IDI_ZH, IDI_ZH, IDI_EN, IDI_CAPS, IDI_RELOAD};
 static const WCHAR* mode_label[] = {NULL, /*L"中文"*/ NULL, /*L"西文"*/ NULL,
                                     NULL, /*L"大写"*/ L"Under maintenance"};
 
-LRESULT CALLBACK WeaselTrayIcon::StatusWndProc(HWND hwnd,
-                                              UINT msg,
-                                              WPARAM wParam,
-                                              LPARAM lParam) {
-  WeaselTrayIcon* self = reinterpret_cast<WeaselTrayIcon*>(
-      GetWindowLongPtr(hwnd, GWLP_USERDATA));
-  switch (msg) {
-    case WM_NCCREATE: {
-      CREATESTRUCT* cs = reinterpret_cast<CREATESTRUCT*>(lParam);
-      SetWindowLongPtr(hwnd, GWLP_USERDATA,
-                       reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
-      return DefWindowProc(hwnd, msg, wParam, lParam);
-    }
-    case WM_PAINT: {
-      PAINTSTRUCT ps;
-      HDC hdc = BeginPaint(hwnd, &ps);
-      RECT rc;
-      GetClientRect(hwnd, &rc);
-      HBRUSH background = CreateSolidBrush(RGB(240, 247, 241));
-      FillRect(hdc, &rc, background);
-      DeleteObject(background);
-      const int icon_size = GetSystemMetrics(SM_CXSMICON);
-      HICON icon = (HICON)LoadImageW(GetModuleHandle(NULL),
-                                     MAKEINTRESOURCEW(IDI_ZH), IMAGE_ICON,
-                                     icon_size, icon_size, LR_SHARED);
-      DrawIconEx(hdc, 4, (rc.bottom - icon_size) / 2, icon, icon_size,
-                 icon_size, 0, NULL, DI_NORMAL);
-      HFONT font = CreateFontW(-16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                               DEFAULT_CHARSET, OUT_TT_PRECIS,
-                               CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                               DEFAULT_PITCH, L"Microsoft YaHei");
-      HFONT old_font = (HFONT)SelectObject(hdc, font);
-      SetBkMode(hdc, TRANSPARENT);
-      SetTextColor(hdc, RGB(23, 49, 31));
-      RECT text_rect = {4 + icon_size + 4, 0, rc.right - 2, rc.bottom};
-      if (self)
-        DrawTextW(hdc, &self->m_status_label, 1, &text_rect,
-                  DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-      SelectObject(hdc, old_font);
-      DeleteObject(font);
-      EndPaint(hwnd, &ps);
-      return 0;
-    }
-    case WM_LBUTTONUP:
-    case WM_RBUTTONUP: {
-      if (!self)
-        return 0;
-      POINT pt;
-      GetCursorPos(&pt);
-      HMENU menu = LoadMenuW(GetModuleHandle(NULL),
-                             MAKEINTRESOURCE(IDR_MENU_POPUP));
-      if (!menu)
-        return 0;
-      HMENU popup = GetSubMenu(menu, 0);
-      UINT id = TrackPopupMenuEx(popup, TPM_RETURNCMD | TPM_NONOTIFY, pt.x,
-                                 pt.y, hwnd, NULL);
-      if (id && self->GetTargetWnd())
-        PostMessage(self->GetTargetWnd(), WM_COMMAND, id, 0);
-      DestroyMenu(menu);
-      return 0;
-    }
-  }
-  return DefWindowProc(hwnd, msg, wParam, lParam);
-}
+// Distinct tray uID for the text icon. Windows 11 deduplicates notification
+// icons by (process path, uID): two icons sharing uID would silently fail to
+// register. The menu resource stays IDR_MENU_POPUP via SetMenuResourceID.
+static const UINT TEXT_TRAY_ICON_ID = IDR_MENU_POPUP + 1;
 
-void WeaselTrayIcon::CreateStatusWindow() {
-  HINSTANCE instance = GetModuleHandle(NULL);
-  WNDCLASSEX wc = {0};
-  wc.cbSize = sizeof(wc);
-  wc.lpfnWndProc = StatusWndProc;
-  wc.hInstance = instance;
-  wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-  wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
-  wc.lpszClassName = L"WeaselStatusWindowClass";
-  static bool registered = false;
-  if (!registered && RegisterClassEx(&wc))
-    registered = true;
-  if (!registered)
+void WeaselTraceLog(const char* msg) {
+  CHAR path[MAX_PATH] = {0};
+  ExpandEnvironmentStringsA("%TEMP%\\moonkit\\tray_trace.log", path, MAX_PATH);
+  FILE* f = NULL;
+  if (fopen_s(&f, path, "ab") != 0 || !f)
     return;
-  m_status_wnd = CreateWindowExW(
-      WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-      L"WeaselStatusWindowClass", L"Moonkit", WS_POPUP, 0, 0, 56, 26, NULL,
-      NULL, instance, this);
-  if (m_status_wnd)
-    ShowWindow(m_status_wnd, SW_SHOWNOACTIVATE);
-}
-
-void WeaselTrayIcon::UpdateStatusWindow(const WeaselTrayIconState& state) {
-  const bool caps_locked = (GetAsyncKeyState(VK_CAPITAL) & 0x0001) != 0;
-  m_status_label = state.ascii_mode ? (caps_locked ? L'A' : L'英') : L'中';
-  if (!m_status_wnd)
-    return;
-  HWND tray = FindWindowW(L"Shell_TrayWnd", NULL);
-  RECT tray_rect = {0};
-  if (tray && GetWindowRect(tray, &tray_rect)) {
-    SetWindowPos(m_status_wnd, HWND_TOPMOST, tray_rect.right - 64,
-                 tray_rect.top - 30, 56, 26,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-  }
-  InvalidateRect(m_status_wnd, NULL, TRUE);
-}
-
-void WeaselTrayIcon::DestroyStatusWindow() {
-  if (m_status_wnd) {
-    DestroyWindow(m_status_wnd);
-    m_status_wnd = NULL;
-  }
+  SYSTEMTIME st;
+  GetLocalTime(&st);
+  fprintf(f, "[%04u-%02u-%02u %02u:%02u:%02u.%03u tid=%lu] %s\n", st.wYear,
+          st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+          st.wMilliseconds, GetCurrentThreadId(), msg);
+  fclose(f);
 }
 
 WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
@@ -124,14 +34,13 @@ WeaselTrayIcon::WeaselTrayIcon(weasel::UI& ui)
       m_mode(INITIAL),
       m_schema_zhung_icon(),
       m_schema_ascii_icon(),
-      m_disabled(false),
-      m_status_wnd(NULL),
-      m_status_label(L'中') {}
+      m_disabled(false) {}
 
 void WeaselTrayIcon::CustomizeMenu(HMENU hMenu) {}
 
 BOOL WeaselTrayIcon::Create(HWND hTargetWnd) {
   HMODULE hModule = GetModuleHandle(NULL);
+
   CIcon icon;
   icon.LoadIconW(IDI_ZH);
   BOOL bRet =
@@ -140,7 +49,24 @@ BOOL WeaselTrayIcon::Create(HWND hTargetWnd) {
   if (hTargetWnd) {
     SetTargetWnd(hTargetWnd);
   }
-  CreateStatusWindow();
+
+  CIcon text_icon;
+  text_icon.LoadIconW(IDI_ZH);
+  BOOL text_added = m_text_tray.Create(
+      hModule, NULL, WM_WEASEL_TRAY_NOTIFY, L"Moonkit 中/英/A", text_icon,
+      TEXT_TRAY_ICON_ID, TRUE);
+  m_text_tray.SetMenuResourceID(IDR_MENU_POPUP);
+  if (hTargetWnd) {
+    m_text_tray.SetTargetWnd(hTargetWnd);
+  }
+  {
+    char buf[128];
+    sprintf_s(buf, sizeof(buf), "Create: base_added=%d text_added=%d "
+              "display_tray_icon=%d",
+              (int)bRet, (int)text_added, (int)m_style.display_tray_icon);
+    WeaselTraceLog(buf);
+  }
+
   if (!m_style.display_tray_icon) {
     RemoveIcon();
   } else {
@@ -187,12 +113,50 @@ void WeaselTrayIcon::DisableRefresh() {
   std::unique_lock<std::mutex> lock(m_state_mutex);
   m_refresh_enabled = false;
   m_refresh_pending = false;
-  DestroyStatusWindow();
   m_state_cv.wait(lock, [this] { return !m_refresh_in_progress; });
 }
 
+LRESULT WeaselTrayIcon::OnTaskbarCreated(WPARAM wParam, LPARAM lParam) {
+  // Explorer dropped every tray icon: re-register both. The text icon follows
+  // the active input method; the base icon follows display_tray_icon.
+  WeaselTraceLog("OnTaskbarCreated");
+  if (m_text_tray_visible)
+    m_text_tray.AddIcon();
+  else
+    m_text_tray.RemoveIcon();
+  if (m_style.display_tray_icon)
+    AddIcon();
+  else
+    RemoveIcon();
+  return 0;
+}
+
+void WeaselTrayIcon::ShowTextIcon(bool show) {
+  if (show != m_text_tray_visible)
+    WeaselTraceLog(show ? "ShowTextIcon(show)" : "ShowTextIcon(hide)");
+  m_text_tray_visible = show;
+  if (show)
+    m_text_tray.ShowIcon();
+  else
+    m_text_tray.RemoveIcon();
+}
+
 void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
-  UpdateStatusWindow(state);
+  const bool caps_locked = (GetAsyncKeyState(VK_CAPITAL) & 0x0001) != 0;
+  WeaselTrayMode mode = state.disabled                    ? DISABLED
+                        : (state.ascii_mode && caps_locked) ? CAPS
+                        : state.ascii_mode                 ? ASCII
+                                                           : ZHUNG;
+
+  UINT text_icon_id = mode == CAPS    ? IDI_CAPS
+                      : mode == ASCII ? IDI_EN
+                                      : IDI_ZH;
+  HICON text_icon = (HICON)LoadImageW(
+      GetModuleHandle(NULL), MAKEINTRESOURCEW(text_icon_id), IMAGE_ICON,
+      GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
+  if (text_icon != NULL)
+    m_text_tray.SetIcon(text_icon);
+
   if (!state.display_tray_icon &&
       !state.disabled)  // display notification when deploying
   {
@@ -203,11 +167,6 @@ void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
     m_disabled = false;
     return;
   }
-  const bool caps_locked = (GetAsyncKeyState(VK_CAPITAL) & 0x0001) != 0;
-  WeaselTrayMode mode = state.disabled                    ? DISABLED
-                        : (state.ascii_mode && caps_locked) ? CAPS
-                        : state.ascii_mode                 ? ASCII
-                                                           : ZHUNG;
   /* change icon, when
           1,mode changed
           2,icon changed

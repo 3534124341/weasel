@@ -26,6 +26,7 @@ class ClientImpl {
   void UpdateInputPosition(RECT const& rc);
   void FocusIn();
   void FocusOut();
+  void ReportInputMethodStatus(bool active);
   void TrayCommand(UINT menuId);
   bool GetResponseData(ResponseHandler const& handler);
 

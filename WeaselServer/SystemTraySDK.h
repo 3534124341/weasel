@@ -116,6 +116,9 @@ public:
     BOOL  SetTargetWnd(HWND hTargetWnd);
     HWND  GetTargetWnd() const;
 
+    // Use a menu resource different from the tray icon uID
+    void  SetMenuResourceID(UINT uID) { m_uMenuResourceID = uID; }
+
     // Change or retrieve  notification messages sent to the window
     BOOL  SetCallbackMessage(UINT uCallbackMessage);
     UINT  GetCallbackMessage() const;
@@ -140,7 +143,6 @@ public:
 // Static callback functions and data
 public:
     static LRESULT PASCAL WindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
-    static CSystemTray* m_pThis;
 
 // Implementation
 protected:
@@ -171,7 +173,8 @@ protected:
     HICON			m_hSavedIcon;
     UINT			m_DefaultMenuItemID;
     BOOL			m_DefaultMenuItemByPos;
-	UINT			m_uCreationFlags;
+    UINT			m_uCreationFlags;
+    UINT			m_uMenuResourceID;  // menu resource used by tray notification
 
 // Static data
 protected:
@@ -191,7 +194,7 @@ protected:
 // message map functions
 public:
 	LRESULT OnTimer(UINT nIDEvent);
-    LRESULT OnTaskbarCreated(WPARAM wParam, LPARAM lParam);
+    virtual LRESULT OnTaskbarCreated(WPARAM wParam, LPARAM lParam);
 #ifndef _WIN32_WCE
 	LRESULT OnSettingChange(UINT uFlags, LPCTSTR lpszSection);
 #endif

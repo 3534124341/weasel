@@ -32,12 +32,15 @@ enum WEASEL_IPC_COMMAND {
   WEASEL_IPC_SELECT_CANDIDATE_ON_CURRENT_PAGE,
   WEASEL_IPC_HIGHLIGHT_CANDIDATE_ON_CURRENT_PAGE,
   WEASEL_IPC_CHANGE_PAGE,
-  WEASEL_IPC_LAST_COMMAND
+  WEASEL_IPC_LAST_COMMAND,
+  // Keep existing command and notification IDs stable for older clients.
+  WEASEL_IPC_INPUT_METHOD_STATUS = WM_APP + 80
 };
 
 // Posted by WeaselTrayIcon to the server window so that Shell_NotifyIcon runs
 // on the server message thread instead of a pipe worker thread.
 #define WM_WEASEL_SERVICE_NOTIFY (WEASEL_IPC_LAST_COMMAND + 200)
+#define WM_WEASEL_INPUT_METHOD_STATUS (WEASEL_IPC_LAST_COMMAND + 201)
 
 namespace weasel {
 struct PipeMessage {
@@ -142,6 +145,7 @@ class Client {
   void FocusIn();
   // 输入窗口失去焦点
   void FocusOut();
+  void ReportInputMethodStatus(bool active);
   // 托盤菜單
   void TrayCommand(UINT menuId);
   // 读取server返回的数据
@@ -170,6 +174,7 @@ class Server {
   // Callback invoked on the server message thread when a tray icon refresh is
   // requested from a pipe worker thread.
   void SetTrayRefreshCallback(std::function<void()> callback);
+  void SetInputMethodStatusCallback(std::function<void(DWORD, bool)> callback);
 
  private:
   ServerImpl* m_pImpl;

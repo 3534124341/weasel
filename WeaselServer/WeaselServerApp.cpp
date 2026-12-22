@@ -41,11 +41,24 @@ int WeaselServerApp::Run() {
   m_server.SetTrayRefreshCallback([this]() { tray_icon.ApplyRefresh(); });
   tray_icon.RequestRefresh();
 
+  LOG(INFO) << "monitoring input method profile activation";
+  m_ime_monitor = IMEProfileMonitor::Start([this](bool moonkit_active) {
+    tray_icon.ShowTextIcon(moonkit_active);
+  });
+  if (!m_ime_monitor)
+    LOG(WARNING) << "failed to monitor input method profile activation";
+  m_server.SetInputMethodStatusCallback([this](DWORD thread_id, bool active) {
+    if (m_ime_monitor)
+      m_ime_monitor->Report(thread_id, active);
+  });
+
   LOG(INFO) << "entering IPC message loop";
   int ret = m_server.Run();
   LOG(INFO) << "IPC message loop returned: " << ret;
 
   tray_icon.DisableRefresh();
+  m_server.SetInputMethodStatusCallback({});
+  m_ime_monitor.reset();
   m_handler->Finalize();
   m_ui.Destroy();
   tray_icon.RemoveIcon();

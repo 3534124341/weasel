@@ -8,6 +8,9 @@
 
 #define WM_WEASEL_TRAY_NOTIFY (WEASEL_IPC_LAST_COMMAND + 100)
 
+// Lightweight trace logging to %TEMP%\moonkit\tray_trace.log (diagnostics).
+void WeaselTraceLog(const char* msg);
+
 // Snapshot of the tray-relevant UI state, computed on the pipe worker thread
 // and applied on the server message thread. Keeps Shell_NotifyIcon off the
 // pipe worker threads (and away from g_api_mutex), avoiding the deadlock loop
@@ -70,6 +73,10 @@ class WeaselTrayIcon : public CSystemTray {
   void RequestRefresh();
   void DisableRefresh();
 
+  // Show/hide the text icon depending on whether the Moonkit input method is
+  // currently the active input method.
+  void ShowTextIcon(bool show);
+
   // Runs on the server message thread (no g_api_mutex held).
   void ApplyRefresh();
 
@@ -78,16 +85,10 @@ class WeaselTrayIcon : public CSystemTray {
 
   void Refresh(const WeaselTrayIconState& state);
 
-  static LRESULT CALLBACK StatusWndProc(HWND hwnd,
-                                        UINT msg,
-                                        WPARAM wParam,
-                                        LPARAM lParam);
-  void CreateStatusWindow();
-  void UpdateStatusWindow(const WeaselTrayIconState& state);
-  void DestroyStatusWindow();
+  LRESULT OnTaskbarCreated(WPARAM wParam, LPARAM lParam) override;
 
-  HWND m_status_wnd;
-  wchar_t m_status_label;
+  CSystemTray m_text_tray;
+  bool m_text_tray_visible = false;
 
   weasel::UIStyle& m_style;
   weasel::Status& m_status;

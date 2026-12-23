@@ -5,6 +5,7 @@
 #include "WeaselTSF.h"
 #include "LanguageBar.h"
 #include "CandidateList.h"
+#include "ResponseParser.h"
 #include <WeaselUtility.h>
 
 static const DWORD LANGBARITEMSINK_COOKIE = 0x42424242;
@@ -65,10 +66,52 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
   _pTextService = pTextService;
   _guid = guid;
   ascii_mode = false;
+
+  // An invisible top-level window receives theme broadcasts even when idle.
+  // Give each instance its own class so it can unregister it before the TSF
+  // DLL releases the code containing ThemeWindowProc.
+  _themeWindowClass = L"MoonkitLangBarThemeWindow_" +
+                      std::to_wstring(reinterpret_cast<uintptr_t>(this));
+  WNDCLASSEXW wc = {sizeof(wc)};
+  wc.lpfnWndProc = ThemeWindowProc;
+  wc.hInstance = g_hInst;
+  wc.lpszClassName = _themeWindowClass.c_str();
+  if (RegisterClassExW(&wc)) {
+    _themeWindow = CreateWindowExW(
+        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, _themeWindowClass.c_str(), L"",
+        WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, g_hInst, this);
+    if (!_themeWindow)
+      UnregisterClassW(_themeWindowClass.c_str(), g_hInst);
+  } else {
+    _themeWindowClass.clear();
+  }
 }
 
 CLangBarItemButton::~CLangBarItemButton() {
+  if (_themeWindow)
+    DestroyWindow(_themeWindow);
+  if (!_themeWindowClass.empty())
+    UnregisterClassW(_themeWindowClass.c_str(), g_hInst);
   DllRelease();
+}
+
+LRESULT CALLBACK CLangBarItemButton::ThemeWindowProc(HWND hwnd, UINT message,
+                                                     WPARAM wParam,
+                                                     LPARAM lParam) {
+  if (message == WM_NCCREATE) {
+    const auto create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA,
+                       reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+  }
+  auto self = reinterpret_cast<CLangBarItemButton*>(
+      GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+  if (self && (message == WM_SETTINGCHANGE || message == WM_THEMECHANGED) &&
+      self->_pLangBarItemSink) {
+    self->_pLangBarItemSink->OnUpdate(TF_LBI_ICON);
+  }
+  if (message == WM_NCDESTROY)
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+  return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
 STDMETHODIMP CLangBarItemButton::QueryInterface(REFIID riid, void** ppvObject) {
@@ -205,13 +248,16 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
   const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  const bool dark_mode = IsSystemDarkMode();
   if (ascii_mode && caps_locked) {
-    *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_CAPS), IMAGE_ICON,
+    *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(
+                                  dark_mode ? IDI_TRAY_CAPS_DARK : IDI_TRAY_CAPS_LIGHT), IMAGE_ICON,
                                 GetSystemMetrics(SM_CXSMICON),
                                 GetSystemMetrics(SM_CYSMICON), LR_SHARED);
   } else if (ascii_mode) {
     if (_style.current_ascii_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_EN), IMAGE_ICON,
+      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(
+                                    dark_mode ? IDI_TRAY_EN_DARK : IDI_TRAY_EN_LIGHT), IMAGE_ICON,
                                   GetSystemMetrics(SM_CXSMICON),
                                   GetSystemMetrics(SM_CYSMICON), LR_SHARED);
     else
@@ -221,7 +267,8 @@ STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
                             GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE);
   } else {
     if (_style.current_zhung_icon.empty())
-      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(IDI_ZH), IMAGE_ICON,
+      *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(
+                                    dark_mode ? IDI_TRAY_ZH_DARK : IDI_TRAY_ZH_LIGHT), IMAGE_ICON,
                                   GetSystemMetrics(SM_CXSMICON),
                                   GetSystemMetrics(SM_CYSMICON), LR_SHARED);
     else
@@ -440,6 +487,17 @@ void WeaselTSF::_UpdateLanguageBar(weasel::Status stat) {
   _SetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
 
   _pLangBarButton->UpdateWeaselStatus(stat);
+}
+
+void WeaselTSF::_SyncCapsLockState(bool capsLocked) {
+  if (!m_client.Echo())
+    return;
+
+  const UINT capsMask = capsLocked ? ibus::LOCK_MASK : ibus::NULL_MASK;
+  m_client.ProcessKeyEvent(weasel::KeyEvent(0, capsMask));
+  weasel::ResponseParser parser(NULL, NULL, &_status, NULL, &_cand->style());
+  if (m_client.GetResponseData(std::ref(parser)))
+    _UpdateLanguageBar(_status);
 }
 
 void WeaselTSF::_ShowLanguageBar(BOOL show) {

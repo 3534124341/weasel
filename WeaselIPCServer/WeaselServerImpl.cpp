@@ -31,6 +31,7 @@ extern CAppModule _Module;
 ServerImpl::ServerImpl()
     : m_pRequestHandler(NULL),
       m_darkMode(IsUserDarkMode()),
+      m_systemDarkMode(IsSystemDarkMode()),
       channel(std::make_unique<PipeServer>(GetPipeName(), sa.get_attr())) {
   m_hUser32Module = GetModuleHandle(_T("user32.dll"));
 }
@@ -59,7 +60,14 @@ LRESULT ServerImpl::OnColorChange(UINT uMsg,
                                   BOOL& bHandled) {
   if (IsUserDarkMode() != m_darkMode) {
     m_darkMode = IsUserDarkMode();
-    m_pRequestHandler->UpdateColorTheme(m_darkMode);
+    if (m_pRequestHandler)
+      m_pRequestHandler->UpdateColorTheme(m_darkMode);
+  }
+  const BOOL systemDarkMode = IsSystemDarkMode();
+  if (systemDarkMode != m_systemDarkMode) {
+    m_systemDarkMode = systemDarkMode;
+    if (m_trayRefreshCallback)
+      m_trayRefreshCallback();
   }
   return 0;
 }

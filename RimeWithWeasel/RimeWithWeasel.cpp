@@ -33,6 +33,7 @@ RimeWithWeaselHandler::RimeWithWeaselHandler(UI* ui)
       m_disabled(true),
       m_current_dark_mode(false),
       m_global_ascii_mode(false),
+      m_caps_lock_state((GetKeyState(VK_CAPITAL) & 0x0001) != 0),
       m_show_notifications_time(1200),
       _UpdateUICallback(NULL) {
   LOG(INFO) << "constructing RimeWithWeaselHandler";
@@ -268,11 +269,39 @@ BOOL RimeWithWeaselHandler::ProcessKeyEvent(KeyEvent keyEvent,
                                             EatLine eat) {
   DLOG(INFO) << "Process key event: keycode = " << keyEvent.keycode
              << ", mask = " << keyEvent.mask << ", ipc_id = " << ipc_id;
+  const bool previous_caps_lock_state = m_caps_lock_state;
+  if (keyEvent.keycode == 0) {
+    // A zero key carries an explicit Caps Lock snapshot from the TSF thread.
+    m_caps_lock_state = (keyEvent.mask & ibus::LOCK_MASK) != 0;
+    if (m_disabled)
+      return FALSE;
+    _Respond(ipc_id, eat);
+    _UpdateUI(ipc_id);
+    m_active_session = ipc_id;
+    return FALSE;
+  }
+  m_caps_lock_state = (keyEvent.mask & ibus::LOCK_MASK) != 0;
+  if (keyEvent.keycode == ibus::Caps_Lock &&
+      !(keyEvent.mask & ibus::RELEASE_MASK)) {
+    // ConvertKeyEvent presents the pre-toggle state on Caps Lock key-down.
+    m_caps_lock_state = !m_caps_lock_state;
+  }
   if (m_disabled)
     return FALSE;
   RimeSessionId session_id = to_session_id(ipc_id);
   Bool handled = rime_api->process_key(session_id, keyEvent.keycode,
                                        expand_ibus_modifier(keyEvent.mask));
+  if (keyEvent.keycode == ibus::Caps_Lock &&
+      previous_caps_lock_state != m_caps_lock_state &&
+      rime_api->get_option(session_id, "ascii_mode")) {
+    // Caps Lock can change while already in English, without a Rime mode event.
+    std::lock_guard<std::mutex> lock(m_notifier_mutex);
+    if (m_message_type.empty()) {
+      m_message_type = "option";
+      m_message_value = "ascii_mode";
+      m_option_name = "ascii_mode";
+    }
+  }
   // vim_mode when keydown only
   if (!handled && !(keyEvent.mask & ibus::Modifier::RELEASE_MASK)) {
     bool isVimBackInCommandMode =
@@ -769,6 +798,9 @@ bool RimeWithWeaselHandler::_Respond(WeaselSessionId ipc_id, EatLine eat) {
     actions.push_back("status");
     body.append(L"status.ascii_mode=")
         .append(Bool_wstring[!!status.is_ascii_mode])
+        .append(L"\n")
+        .append(L"status.caps_locked=")
+        .append(Bool_wstring[m_caps_lock_state])
         .append(L"\n")
         .append(L"status.composing=")
         .append(Bool_wstring[!!status.is_composing])
@@ -1435,6 +1467,7 @@ static void _LoadAppOptions(RimeConfig* config,
 void RimeWithWeaselHandler::_GetStatus(Status& stat,
                                        WeaselSessionId ipc_id,
                                        Context& ctx) {
+  stat.caps_locked = m_caps_lock_state;
   SessionStatus& session_status = get_session_status(ipc_id);
   RimeSessionId session_id = session_status.session_id;
   RIME_STRUCT(RimeStatus, status);

@@ -43,13 +43,21 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
           (ke.mask & ibus::RELEASE_MASK) && (!keyCountToSimulate)) {
         if ((GetKeyState(VK_CAPITAL) & 0x01)) {
           if (_committed || (!*pfEaten && _status.composing)) {
-            keyCountToSimulate = 2;
             INPUT inputs[2];
             inputs[0].type = INPUT_KEYBOARD;
             inputs[0].ki = {VK_CAPITAL, 0, 0, 0, 0};
             inputs[1].type = INPUT_KEYBOARD;
             inputs[1].ki = {VK_CAPITAL, 0, KEYEVENTF_KEYUP, 0, 0};
-            ::SendInput(sizeof(inputs) / sizeof(INPUT), inputs, sizeof(INPUT));
+            const UINT sent =
+                ::SendInput(sizeof(inputs) / sizeof(INPUT), inputs, sizeof(INPUT));
+            if (sent > 0) {
+              // The current key event consumes one count below; skip each
+              // synthetic event actually inserted by SendInput.
+              keyCountToSimulate = static_cast<int>(sent) + 1;
+              // The inserted Caps key-down reverses the state seen by the real
+              // key-up, even when SendInput inserts only part of the pair.
+              _SyncCapsLockState((ke.mask & ibus::LOCK_MASK) == 0);
+            }
           }
         }
         *pfEaten = TRUE;
@@ -67,9 +75,10 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
 }
 
 STDMETHODIMP WeaselTSF::OnSetFocus(BOOL fForeground) {
-  if (fForeground)
+  if (fForeground) {
     m_client.FocusIn();
-  else {
+    _SyncCapsLockState((GetKeyState(VK_CAPITAL) & 0x01) != 0);
+  } else {
     m_client.FocusOut();
     _AbortComposition();
   }

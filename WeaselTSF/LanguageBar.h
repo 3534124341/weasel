@@ -36,6 +36,10 @@ class CLangBarItemButton : public ITfLangBarItemButton, public ITfSource {
   void SetLangbarStatus(DWORD dwStatus, BOOL fSet);
 
  private:
+  static LRESULT CALLBACK ThemeWindowProc(HWND hwnd, UINT message,
+                                          WPARAM wParam, LPARAM lParam);
+  HWND _themeWindow = nullptr;
+  std::wstring _themeWindowClass;
   GUID _guid;
   com_ptr<WeaselTSF> _pTextService;
   com_ptr<ITfLangBarItemSink> _pLangBarItemSink;

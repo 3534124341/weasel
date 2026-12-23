@@ -94,6 +94,8 @@ WeaselPanel::WeaselPanel(UI& ui)
   auto hInstance = GetModuleHandle(nullptr);
   m_iconAlpha = (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_EN), IMAGE_ICON,
                                  STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
+  m_iconCaps = (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_CAPS), IMAGE_ICON,
+                                STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
   m_iconEnabled =
       (HICON)LoadImage(hInstance, MAKEINTRESOURCE(IDI_ZH), IMAGE_ICON,
                        STATUS_ICON_SIZE, STATUS_ICON_SIZE, LR_SHARED);
@@ -511,7 +513,7 @@ void WeaselPanel::DoPaint() {
       HICON& ico =
           m_status.disabled ? m_iconDisabled
           : m_status.ascii_mode
-              ? m_iconAlpha
+              ? (m_status.caps_locked ? m_iconCaps : m_iconAlpha)
               : (m_status.type == SCHEMA
                      ? m_iconEnabled
                      : (m_status.full_shape ? m_iconFull : m_iconHalf));

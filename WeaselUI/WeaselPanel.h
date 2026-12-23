@@ -107,6 +107,7 @@ class WeaselPanel {
   an<D2D> m_pD2D;
   the<Layout> m_layout;
   HICON m_iconAlpha;
+  HICON m_iconCaps;
   HICON m_iconEnabled;
   HICON m_iconFull;
   HICON m_iconHalf;

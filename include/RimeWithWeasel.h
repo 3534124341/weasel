@@ -124,6 +124,7 @@ class RimeWithWeaselHandler : public weasel::RequestHandler {
   SessionStatusMap m_session_status_map;
   bool m_current_dark_mode;
   bool m_global_ascii_mode;
+  bool m_caps_lock_state;
   int m_show_notifications_time;
   DWORD m_pid;
 };

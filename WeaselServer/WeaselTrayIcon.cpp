@@ -142,15 +142,18 @@ void WeaselTrayIcon::ShowTextIcon(bool show) {
 }
 
 void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
-  const bool caps_locked = (GetAsyncKeyState(VK_CAPITAL) & 0x0001) != 0;
-  WeaselTrayMode mode = state.disabled                    ? DISABLED
-                        : (state.ascii_mode && caps_locked) ? CAPS
-                        : state.ascii_mode                 ? ASCII
-                                                           : ZHUNG;
+  WeaselTrayMode mode = ZHUNG;
+  if (state.disabled)
+    mode = DISABLED;
+  else if (state.ascii_mode)
+    mode = state.caps_locked ? CAPS : ASCII;
 
-  UINT text_icon_id = mode == CAPS    ? IDI_CAPS
-                      : mode == ASCII ? IDI_EN
-                                      : IDI_ZH;
+  const bool dark_mode = IsSystemDarkMode();
+  UINT text_icon_id = dark_mode ? IDI_TRAY_ZH_DARK : IDI_TRAY_ZH_LIGHT;
+  if (mode == CAPS)
+    text_icon_id = dark_mode ? IDI_TRAY_CAPS_DARK : IDI_TRAY_CAPS_LIGHT;
+  else if (mode == ASCII)
+    text_icon_id = dark_mode ? IDI_TRAY_EN_DARK : IDI_TRAY_EN_LIGHT;
   HICON text_icon = (HICON)LoadImageW(
       GetModuleHandle(NULL), MAKEINTRESOURCEW(text_icon_id), IMAGE_ICON,
       GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);

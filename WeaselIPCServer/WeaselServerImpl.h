@@ -114,6 +114,7 @@ class ServerImpl : public CWindowImpl<ServerImpl, CWindow, ServerWinTraits>
   HMODULE m_hUser32Module;
   SecurityAttribute sa;
   BOOL m_darkMode;
+  BOOL m_systemDarkMode;
 };
 
 }  // namespace weasel

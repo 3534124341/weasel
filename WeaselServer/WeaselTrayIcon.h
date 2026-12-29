@@ -91,8 +91,14 @@ class WeaselTrayIcon : public CSystemTray {
 
   LRESULT OnTaskbarCreated(WPARAM wParam, LPARAM lParam) override;
 
+  // 重新把当前图标发送给托盘条目。ShowIcon/HideIcon 只切换 NIS_HIDDEN 状态、
+  // 不带 NIF_ICON，条目上会一直保留注册时的图标，因此每次显示后都要补发一次。
+  void _ApplyTextIcon();
+
   CSystemTray m_text_tray;
   bool m_text_tray_visible = false;
+  // 最近一次要显示的文字图标（LR_SHARED 加载，句柄无需释放）。
+  HICON m_text_icon = nullptr;
 
   weasel::UIStyle& m_style;
   weasel::Status& m_status;

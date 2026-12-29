@@ -171,6 +171,7 @@ protected:
     time_t			m_StartTime;
     int				m_nAnimationPeriod;
     HICON			m_hSavedIcon;
+    HICON           m_hOwnedIcon;       // icon handle owned by SetIcon(LPCTSTR)
     UINT			m_DefaultMenuItemID;
     BOOL			m_DefaultMenuItemByPos;
     UINT			m_uCreationFlags;

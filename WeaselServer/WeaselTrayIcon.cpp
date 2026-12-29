@@ -40,20 +40,32 @@ void WeaselTrayIcon::CustomizeMenu(HMENU hMenu) {}
 
 BOOL WeaselTrayIcon::Create(HWND hTargetWnd) {
   HMODULE hModule = GetModuleHandle(NULL);
+  // 托盘线程切到普通英文键盘布局：右键菜单把本线程窗口设为前台时，任务栏
+  // 不会显示“已禁用输入法”的黑底白叉指示器。
+  ::LoadKeyboardLayoutW(L"00000409", KLF_ACTIVATE);
 
-  CIcon icon;
-  icon.LoadIconW(IDI_ZH);
+  // Use a shared resource handle: m_tnd.hIcon is reused by AddIcon() when
+  // Explorer restarts, so it must outlive this function.
+  HICON base_icon = (HICON)LoadImageW(
+      hModule, MAKEINTRESOURCEW(IDI_ZH), IMAGE_ICON,
+      GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
   BOOL bRet =
       CSystemTray::Create(hModule, NULL, WM_WEASEL_TRAY_NOTIFY,
-                          get_weasel_ime_name().c_str(), icon, IDR_MENU_POPUP);
+                          get_weasel_ime_name().c_str(), base_icon,
+                          IDR_MENU_POPUP);
   if (hTargetWnd) {
     SetTargetWnd(hTargetWnd);
   }
 
-  CIcon text_icon;
-  text_icon.LoadIconW(IDI_ZH);
+  // 注册时的图标就是托盘条目上挂的那张图，先给当前主题对应的「中」，
+  // 避免在首次刷新之前（或刷新被跳过时）露出旧的三态图标。
+  UINT initial_text_icon_id =
+      IsSystemDarkMode() ? IDI_TRAY_ZH_DARK : IDI_TRAY_ZH_LIGHT;
+  m_text_icon = (HICON)LoadImageW(
+      hModule, MAKEINTRESOURCEW(initial_text_icon_id), IMAGE_ICON,
+      GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
   BOOL text_added = m_text_tray.Create(
-      hModule, NULL, WM_WEASEL_TRAY_NOTIFY, L"Moonkit 中/英/A", text_icon,
+      hModule, NULL, WM_WEASEL_TRAY_NOTIFY, L"Moonkit 中/英/A", m_text_icon,
       TEXT_TRAY_ICON_ID, TRUE);
   m_text_tray.SetMenuResourceID(IDR_MENU_POPUP);
   if (hTargetWnd) {
@@ -94,9 +106,11 @@ void WeaselTrayIcon::ApplyRefresh() {
   WeaselTrayIconState state;
   {
     std::lock_guard<std::mutex> lock(m_state_mutex);
-    if (!m_refresh_pending || !m_refresh_enabled) {
+    if (!m_refresh_enabled || !m_pending_state.valid) {
       return;
     }
+    // 主题变化等外部刷新可能没有新的 pending 请求，此时沿用最近一次快照；
+    // Refresh 内部会重新读取系统亮暗主题并更新文字图标。
     state = m_pending_state;
     m_refresh_pending = false;
     m_refresh_in_progress = true;
@@ -120,10 +134,12 @@ LRESULT WeaselTrayIcon::OnTaskbarCreated(WPARAM wParam, LPARAM lParam) {
   // Explorer dropped every tray icon: re-register both. The text icon follows
   // the active input method; the base icon follows display_tray_icon.
   WeaselTraceLog("OnTaskbarCreated");
-  if (m_text_tray_visible)
+  if (m_text_tray_visible) {
     m_text_tray.AddIcon();
-  else
+    _ApplyTextIcon();
+  } else {
     m_text_tray.RemoveIcon();
+  }
   if (m_style.display_tray_icon)
     AddIcon();
   else
@@ -131,14 +147,30 @@ LRESULT WeaselTrayIcon::OnTaskbarCreated(WPARAM wParam, LPARAM lParam) {
   return 0;
 }
 
+void WeaselTrayIcon::_ApplyTextIcon() {
+  if (!m_text_icon)
+    return;
+  // SetIcon 在内部认为条目隐藏时只记录句柄，所以这里必须在 ShowIcon 之后调用。
+  m_text_tray.SetIcon(m_text_icon);
+}
+
 void WeaselTrayIcon::ShowTextIcon(bool show) {
   if (show != m_text_tray_visible)
     WeaselTraceLog(show ? "ShowTextIcon(show)" : "ShowTextIcon(hide)");
   m_text_tray_visible = show;
-  if (show)
-    m_text_tray.ShowIcon();
-  else
+  if (show) {
+    // 用 NIM_ADD 重新注册（而不是只清 NIS_HIDDEN 状态）：Windows 11 会把
+    // 被置成 NIS_HIDDEN 的图标停放到“隐藏图标”溢出区，只清状态回不到主托盘。
+    // AddIcon 在条目仍存在时会先 RemoveIcon 再 NIM_ADD；图标已显示时跳过，
+    // 避免定时器每 100ms 重复调用 Shell_NotifyIcon。
+    if (!m_text_tray.Visible()) {
+      m_text_tray.AddIcon();
+      // 重新注册后条目上挂的可能是注册时那张图标，补发当前图标。
+      _ApplyTextIcon();
+    }
+  } else {
     m_text_tray.RemoveIcon();
+  }
 }
 
 void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
@@ -157,8 +189,10 @@ void WeaselTrayIcon::Refresh(const WeaselTrayIconState& state) {
   HICON text_icon = (HICON)LoadImageW(
       GetModuleHandle(NULL), MAKEINTRESOURCEW(text_icon_id), IMAGE_ICON,
       GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
-  if (text_icon != NULL)
-    m_text_tray.SetIcon(text_icon);
+  if (text_icon != NULL) {
+    m_text_icon = text_icon;
+    _ApplyTextIcon();
+  }
 
   if (!state.display_tray_icon &&
       !state.disabled)  // display notification when deploying

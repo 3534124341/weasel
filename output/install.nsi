@@ -310,9 +310,14 @@ program_files:
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   ; Use an isolated user data directory so official Weasel settings cannot leak in.
-  WriteRegStr HKCU "Software\Moonkit\IME" "RimeUserDir" "$APPDATA\Rime\Moonkit"
-  CreateDirectory "$APPDATA\Rime\Moonkit"
-  SetOutPath "$APPDATA\Rime\Moonkit"
+  ; Preserve an existing custom user directory on upgrade.
+  ReadRegStr $R3 HKCU "Software\Moonkit\IME" "RimeUserDir"
+  StrCmp $R3 "" 0 user_dir_ready
+  StrCpy $R3 "$APPDATA\Rime\Moonkit"
+  WriteRegStr HKCU "Software\Moonkit\IME" "RimeUserDir" "$R3"
+user_dir_ready:
+  CreateDirectory "$R3"
+  SetOutPath "$R3"
   File "data\default.custom.yaml"
   File "data\weasel.custom.yaml"
   File "data\moonkit.schema.yaml"

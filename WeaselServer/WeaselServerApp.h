@@ -75,10 +75,47 @@ class IMEProfileMonitor {
     Update();
     return true;
   }
-  void Update() {
-    DWORD thread_id = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
-    m_callback(thread_id != 0 && m_active_threads.count(thread_id) != 0);
+  static bool IsTaskbarWindow(HWND hwnd) {
+    WCHAR name[64] = {};
+    if (!GetClassNameW(hwnd, name, _countof(name)))
+      return false;
+    return wcscmp(name, L"Shell_TrayWnd") == 0 ||
+           wcscmp(name, L"Shell_SecondaryTrayWnd") == 0 ||
+           wcscmp(name, L"NotifyIconOverflowWindow") == 0 ||
+           wcscmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0;
   }
+
+  void Update() {
+    HWND foreground = GetForegroundWindow();
+    DWORD process_id = 0;
+    DWORD thread_id = GetWindowThreadProcessId(foreground, &process_id);
+    // Explorer can take focus on button-down, before the tray callback even
+    // arrives. Removing the icon here loses button-up, which opens the menu.
+    // Keep recording TSF reports, but preserve visibility throughout the
+    // taskbar/overflow interaction and the server's popup menu.
+    if (process_id == GetCurrentProcessId() || IsTaskbarWindow(foreground)) {
+      m_hide_after = 0;
+      return;
+    }
+
+    const bool active = thread_id && m_active_threads.count(thread_id);
+    if (active) {
+      m_hide_after = 0;
+    } else if (m_visible) {
+      // A focus-out report or a transient NULL foreground can precede the
+      // next focus-in. Recheck on the existing timer; never delay activation.
+      const ULONGLONG now = GetTickCount64();
+      if (!m_hide_after)
+        m_hide_after = now + 250;
+      if (now < m_hide_after)
+        return;
+      m_hide_after = 0;
+    }
+    m_visible = active;
+    m_callback(active);
+  }
+  bool m_visible = false;
+  ULONGLONG m_hide_after = 0;
   Callback m_callback;
   std::set<DWORD> m_active_threads;
   HWND m_hwnd = NULL;

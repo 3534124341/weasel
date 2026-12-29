@@ -100,6 +100,7 @@ void CSystemTray::Initialise() {
 
   m_uIDTimer = 0;
   m_hSavedIcon = NULL;
+  m_hOwnedIcon = NULL;
 
   m_hTargetWnd = NULL;
   m_uCreationFlags = 0;
@@ -274,6 +275,10 @@ BOOL CSystemTray::Create(HINSTANCE hInst,
 
 CSystemTray::~CSystemTray() {
   RemoveIcon();
+  if (m_hOwnedIcon) {
+    ::DestroyIcon(m_hOwnedIcon);
+    m_hOwnedIcon = NULL;
+  }
   m_IconList.clear();
   if (m_hWnd)
     ::DestroyWindow(m_hWnd);
@@ -365,6 +370,14 @@ BOOL CSystemTray::SetIcon(HICON hIcon) {
   if (!m_bEnabled)
     return FALSE;
 
+  // m_tnd.hIcon must stay valid for later NIM_ADD calls (for example after
+  // Explorer restarts). Destroying a previously owned file icon here keeps
+  // m_tnd.hIcon from becoming a dangling handle.
+  if (m_hOwnedIcon && hIcon != m_hOwnedIcon) {
+    ::DestroyIcon(m_hOwnedIcon);
+    m_hOwnedIcon = NULL;
+  }
+
   m_tnd.uFlags = NIF_ICON;
   m_tnd.hIcon = hIcon;
 
@@ -380,18 +393,20 @@ BOOL CSystemTray::SetIcon(LPCTSTR lpszIconName) {
 
   if (!hIcon)
     return FALSE;
-  BOOL returnCode = SetIcon(hIcon);
-  ::DestroyIcon(hIcon);
-  return returnCode;
+  if (m_hOwnedIcon)
+    ::DestroyIcon(m_hOwnedIcon);
+  m_hOwnedIcon = hIcon;
+  return SetIcon(hIcon);
 }
 
 BOOL CSystemTray::SetIcon(UINT nIDResource) {
+  // LR_SHARED keeps the handle alive for the module lifetime; destroying it
+  // here used to leave m_tnd.hIcon dangling and show a white-X placeholder.
   HICON hIcon = (HICON)::LoadImage(m_hInstance, MAKEINTRESOURCE(nIDResource),
-                                   IMAGE_ICON, 0, 0, LR_DEFAULTCOLOR);
-
-  BOOL returnCode = SetIcon(hIcon);
-  ::DestroyIcon(hIcon);
-  return returnCode;
+                                   IMAGE_ICON, 0, 0, LR_SHARED);
+  if (!hIcon)
+    return FALSE;
+  return SetIcon(hIcon);
 }
 
 BOOL CSystemTray::SetStandardIcon(LPCTSTR lpIconName) {
@@ -811,11 +826,17 @@ LRESULT CSystemTray::OnTrayNotification(WPARAM wParam, LPARAM lParam) {
     GetCursorPos(&pos);
 #endif
 
-    ::SetForegroundWindow(m_tnd.hWnd);
-    ::TrackPopupMenu(hSubMenu, 0, pos.x, pos.y, 0, hTargetWnd, NULL);
-
-    // BUGFIX: See "PRB: Menus for Notification Icons Don't Work Correctly"
-    ::PostMessage(m_tnd.hWnd, WM_NULL, 0, 0);
+    // 用托盘自己的隐藏窗口（WS_POPUP、enabled）作为菜单 owner 并设为前台：
+    // 原来的 hTargetWnd 是禁用状态的 IPC 服务窗口，SetForegroundWindow 会失败，
+    // 导致第一次右键菜单立刻被撤销。用 TPM_RETURNCMD 取回命令再转交 hTargetWnd。
+    // 本进程窗口成为前台时任务栏会额外显示“已禁用输入法”白叉，已在
+    // WeaselTrayIcon::Create 中把托盘线程切到普通英文键盘布局来避免。
+    ::SetForegroundWindow(m_hWnd);
+    UINT cmd = ::TrackPopupMenu(
+        hSubMenu, TPM_RETURNCMD | TPM_NONOTIFY, pos.x, pos.y, 0, m_hWnd, NULL);
+    ::PostMessage(m_hWnd, WM_NULL, 0, 0);
+    if (cmd)
+      ::PostMessage(hTargetWnd, WM_COMMAND, cmd, 0);
 
     DestroyMenu(hMenu);
   }
@@ -826,7 +847,7 @@ LRESULT CSystemTray::OnTrayNotification(WPARAM wParam, LPARAM lParam) {
 #endif
   {
     // double click received, the default action is to execute default menu item
-    ::SetForegroundWindow(m_tnd.hWnd);
+    ::SetForegroundWindow(m_hWnd);
 
     UINT uItem;
     if (m_DefaultMenuItemByPos) {

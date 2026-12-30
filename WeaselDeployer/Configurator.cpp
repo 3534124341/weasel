@@ -4,6 +4,7 @@
 #include "SwitcherSettingsDialog.h"
 #include "UIStyleSettings.h"
 #include "UIStyleSettingsDialog.h"
+#include "MoonkitSettingsDialog.h"
 #include "DictManagementDialog.h"
 #include <WeaselConstants.h>
 #include <WeaselIPC.h>
@@ -145,6 +146,78 @@ int Configurator::Run(bool installing) {
     return UpdateWorkspace(reconfigured);
   }
   return 0;
+}
+
+int Configurator::RunSettings() {
+  RimeModule* levers = rime_get_api()->find_module("levers");
+  if (!levers)
+    return 1;
+  RimeLeversApi* api = reinterpret_cast<RimeLeversApi*>(levers->get_api());
+  if (!api)
+    return 1;
+
+  RimeSwitcherSettings* switcher_settings = api->switcher_settings_init();
+  if (!switcher_settings)
+    return 1;
+  RimeCustomSettings* switcher_custom =
+      reinterpret_cast<RimeCustomSettings*>(switcher_settings);
+
+  UIStyleSettings ui_style_settings;
+  RimeCustomSettings* style_custom = ui_style_settings.settings();
+  if (!style_custom || !api->load_settings(switcher_custom) ||
+      !api->load_settings(style_custom)) {
+    api->custom_settings_destroy(switcher_custom);
+    return 1;
+  }
+
+  MoonkitSettingsDialog dialog(&ui_style_settings, switcher_settings);
+  int ret = 0;
+  if (dialog.DoModal() == IDOK) {
+    if (dialog.schemas_modified() &&
+        !api->save_settings(switcher_custom)) {
+      ret = 1;
+    }
+    if (ret == 0 && !api->save_settings(style_custom))
+      ret = 1;
+    if (ret != 0) {
+      MessageBoxW(NULL, L"保存设置失败。", L"Moonkit 设置",
+                  MB_ICONWARNING | MB_OK);
+    } else {
+      ret = UpdateWorkspace(false);
+    }
+  }
+  api->custom_settings_destroy(switcher_custom);
+  return ret;
+}
+
+int Configurator::ShowSchemas() {
+  RimeModule* levers = rime_get_api()->find_module("levers");
+  if (!levers)
+    return 1;
+  RimeLeversApi* api = reinterpret_cast<RimeLeversApi*>(levers->get_api());
+  if (!api)
+    return 1;
+
+  RimeSwitcherSettings* switcher_settings = api->switcher_settings_init();
+  if (!switcher_settings)
+    return 1;
+  RimeCustomSettings* switcher_custom =
+      reinterpret_cast<RimeCustomSettings*>(switcher_settings);
+  if (!api->load_settings(switcher_custom)) {
+    api->custom_settings_destroy(switcher_custom);
+    return 1;
+  }
+
+  SwitcherSettingsDialog dialog(switcher_settings);
+  int ret = 0;
+  if (dialog.DoModal() == IDOK) {
+    if (!api->save_settings(switcher_custom))
+      ret = 1;
+    else
+      ret = UpdateWorkspace(false);
+  }
+  api->custom_settings_destroy(switcher_custom);
+  return ret;
 }
 
 int Configurator::SetLangbarText(bool show) {

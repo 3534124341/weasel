@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "SwitcherSettingsDialog.h"
+#include "DialogIcon.h"
 #include "Configurator.h"
 #include <algorithm>
 #include <set>
@@ -99,6 +100,7 @@ LRESULT SwitcherSettingsDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
   get_schemata_.EnableWindow(TRUE);
 
   Populate();
+  SetDeployerDialogIcon(m_hWnd);
   InitCtrlRects();
 
   CenterWindow();

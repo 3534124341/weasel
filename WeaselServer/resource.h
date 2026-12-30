@@ -36,6 +36,7 @@
 #define ID_WEASELTRAY_LOGDIR            40016
 #define ID_WEASELTRAY_SHOW_LANGBAR_TEXT 40017
 #define ID_WEASELTRAY_HIDE_LANGBAR_TEXT 40018
+#define ID_WEASELTRAY_SCHEMAS           40019
 
 // Next default values for new objects
 // 

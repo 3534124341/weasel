@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "DictManagementDialog.h"
+#include "DialogIcon.h"
 #include "Configurator.h"
 #include <WeaselUtility.h>
 #include <rime_api.h>
@@ -87,6 +88,7 @@ LRESULT DictManagementDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
 
   Populate();
 
+  SetDeployerDialogIcon(m_hWnd);
   InitCtrlRects();
   CenterWindow();
   BringWindowToTop();

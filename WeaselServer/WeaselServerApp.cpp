@@ -75,7 +75,12 @@ void WeaselServerApp::SetupMenuHandlers() {
                                     std::wstring(L"/deploy")));
   m_server.AddMenuHandler(
       ID_WEASELTRAY_SETTINGS,
-      std::bind(execute, dir / L"MoonkitDeployer.exe", std::wstring()));
+      std::bind(execute, dir / L"MoonkitDeployer.exe",
+                std::wstring(L"/settings")));
+  m_server.AddMenuHandler(
+      ID_WEASELTRAY_SCHEMAS,
+      std::bind(execute, dir / L"MoonkitDeployer.exe",
+                std::wstring(L"/schemas")));
   m_server.AddMenuHandler(
       ID_WEASELTRAY_DICT_MANAGEMENT,
       std::bind(execute, dir / L"MoonkitDeployer.exe", std::wstring(L"/dict")));

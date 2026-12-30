@@ -22,7 +22,9 @@ static int ShowHelp() {
                  sizeof(msg) / sizeof(TCHAR))) {
     std::wstring help(msg);
     help.append(
-        L"\n\n/dict list - List user dictionaries\n"
+        L"\n\n/settings - Open Moonkit settings\n"
+        L"/schemas - Choose input schemes\n"
+        L"/dict list - List user dictionaries\n"
         L"/dict backup <dict> - Backup a user dictionary\n"
         L"/dict restore <file> - Restore a user dictionary snapshot\n"
         L"/dict export <dict> <file> - Export a user dictionary\n"
@@ -34,6 +36,8 @@ static int ShowHelp() {
     MessageBox(NULL,
                L"Usage: MoonkitDeployer.exe [options]\n"
                L"/? or /help\t\t- Show this help message\n"
+               L"/settings\t\t- Open Moonkit settings\n"
+               L"/schemas\t\t- Choose input schemes\n"
                L"/deploy\t\t- Update Workspace\n"
                L"/dict\t\t- Manage dictionary\n"
                L"/dict list\t\t- List user dictionaries\n"
@@ -130,8 +134,13 @@ static int Run(int argc, wchar_t* argv[]) {
   Configurator configurator;
   configurator.Initialize();
 
-  if (args.empty()) {
-    return configurator.Run(false);
+  if (args.empty() ||
+      (IsOption(args.front(), L"/settings") && args.size() == 1)) {
+    return configurator.RunSettings();
+  }
+
+  if (IsOption(args.front(), L"/schemas") && args.size() == 1) {
+    return configurator.ShowSchemas();
   }
 
   if (IsOption(args.front(), L"/deploy") && args.size() == 1) {

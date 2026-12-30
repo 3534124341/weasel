@@ -57,6 +57,15 @@
 #define IDC_STYLE_VALUE_COMBO           1016
 #define IDC_STYLE_VALUE_EDIT            1017
 #define IDC_SET_STYLE                   1018
+#define IDD_MOONKIT_SETTINGS            160
+#define IDC_SETTINGS_SCHEMAS            1019
+#define IDC_SETTINGS_LANGBAR_TEXT       1020
+#define IDC_SETTINGS_INLINE_PREEDIT     1021
+#define IDC_SETTINGS_PAGING_ON_SCROLL   1022
+#define IDC_SETTINGS_STYLE              1023
+#define IDC_SETTINGS_USERDIR            1024
+#define IDC_SETTINGS_VERSION            1025
+#define IDC_SETTINGS_USERDIR_OPEN       1026
 
 #define IDD_DIALOG_FONT          1999
 #define IDC_CBB_FONTPICKER       2000
@@ -78,9 +87,9 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
-#define _APS_NEXT_RESOURCE_VALUE        135
+#define _APS_NEXT_RESOURCE_VALUE        161
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1019
+#define _APS_NEXT_CONTROL_VALUE         1027
 #define _APS_NEXT_SYMED_VALUE           110
 #endif
 #endif

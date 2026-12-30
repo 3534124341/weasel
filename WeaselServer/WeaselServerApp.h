@@ -182,9 +182,14 @@ class IMEProfileMonitor {
 class WeaselServerApp {
  public:
   static bool execute(const fs::path& cmd, const std::wstring& args) {
-    const int show = cmd.filename().wstring() == L"MoonkitDeployer.exe"
-                         ? SW_HIDE
-                         : SW_SHOWNORMAL;
+    bool show_window = cmd.filename().wstring() != L"MoonkitDeployer.exe";
+    if (!show_window) {
+      // Settings/schema dialogs are user-facing; keep other deployer calls silent.
+      show_window = args.find(L"/settings") != std::wstring::npos ||
+                    args.find(L"/schemas") != std::wstring::npos ||
+                    args == L"/dict";
+    }
+    const int show = show_window ? SW_SHOWNORMAL : SW_HIDE;
     return (uintptr_t)ShellExecuteW(NULL, NULL, cmd.c_str(), args.c_str(), NULL,
                                     show) > 32;
   }

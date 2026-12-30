@@ -226,10 +226,6 @@ STDMETHODIMP CLangBarItemButton::OnClick(TfLBIClick click,
         menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP));
       }
       HMENU popupMenu = GetSubMenu(menu, 0);
-      const UINT obsoleteId = _style.show_langbar_text
-                                  ? ID_WEASELTRAY_HIDE_LANGBAR_TEXT
-                                  : ID_WEASELTRAY_SHOW_LANGBAR_TEXT;
-      DeleteMenu(popupMenu, obsoleteId, MF_BYCOMMAND);
       UINT wID = TrackPopupMenuEx(
           popupMenu, TPM_NONOTIFY | TPM_RETURNCMD | TPM_HORPOSANIMATION, pt.x,
           pt.y, hwnd, NULL);
@@ -241,11 +237,23 @@ STDMETHODIMP CLangBarItemButton::OnClick(TfLBIClick click,
 }
 
 STDMETHODIMP CLangBarItemButton::InitMenu(ITfMenu* pMenu) {
-  HMENU menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP));
+  const LANGID langid = get_language_id();
+  HMENU menu;
+  if (langid == TEXTSERVICE_LANGID_HANS) {
+    menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP_HANS));
+  } else if (langid == TEXTSERVICE_LANGID_HANT) {
+    menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP_HANT));
+  } else {
+    menu = LoadMenuW(g_hInst, MAKEINTRESOURCE(IDR_MENU_POPUP));
+  }
+  if (!menu)
+    return E_FAIL;
   HMENU popupMenu = GetSubMenu(menu, 0);
-  HMENU2ITfMenu(popupMenu, pMenu,
-                _style.show_langbar_text ? ID_WEASELTRAY_HIDE_LANGBAR_TEXT
-                                         : ID_WEASELTRAY_SHOW_LANGBAR_TEXT);
+  if (!popupMenu) {
+    DestroyMenu(menu);
+    return E_FAIL;
+  }
+  HMENU2ITfMenu(popupMenu, pMenu);
   DestroyMenu(menu);
   return S_OK;
 }

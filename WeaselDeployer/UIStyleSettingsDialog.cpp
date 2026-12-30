@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "UIStyleSettingsDialog.h"
+#include "DialogIcon.h"
 #include "UIStyleSettings.h"
 #include "Configurator.h"
 #include "FontSettingDialog.h"
@@ -261,6 +262,7 @@ LRESULT UIStyleSettingsDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
   Populate();
   UpdatePreview();
 
+  SetDeployerDialogIcon(m_hWnd);
   InitCtrlRects();
   CenterWindow();
   BringWindowToTop();

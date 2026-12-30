@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Globals.h"
+#include <KeyEvent.h>
 #include <WeaselIPC.h>
 #include <WeaselIPCData.h>
 
@@ -134,6 +135,8 @@ class WeaselTSF : public ITfTextInputProcessorEx,
 
   /* IPC */
   bool _EnsureServerConnected();
+  void _ReportInputMethodStatus(bool active);
+  void _SendInputMethodStatus();
 
   /* UI */
   void _UpdateUI(const weasel::Context& ctx, const weasel::Status& status);
@@ -236,6 +239,9 @@ class WeaselTSF : public ITfTextInputProcessorEx,
   weasel::Status _status;
   bool _profile_active = false;
   bool _thread_has_focus = false;
+  weasel::KeyEvent _prevKeyEvent;
+  BOOL _prevfEaten = FALSE;
+  int _keyCountToSimulate = 0;
 
   // guidatom for the display attibute.
   TfGuidAtom _gaDisplayAttributeInput;

@@ -101,7 +101,7 @@ STDMETHODIMP WeaselTSF::Activate(ITfThreadMgr* pThreadMgr,
 
 STDMETHODIMP WeaselTSF::Deactivate() {
   _profile_active = false;
-  m_client.ReportInputMethodStatus(false);
+  _ReportInputMethodStatus(false);
   m_client.EndSession();
 
   _UninitThreadFocusSink();
@@ -173,7 +173,7 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
   _thread_has_focus = GetWindowThreadProcessId(GetForegroundWindow(), NULL) ==
                       GetCurrentThreadId();
   _EnsureServerConnected();
-  m_client.ReportInputMethodStatus(_thread_has_focus);
+  _ReportInputMethodStatus(_thread_has_focus);
 
   return S_OK;
 
@@ -184,7 +184,7 @@ ExitError:
 
 STDMETHODIMP WeaselTSF::OnSetThreadFocus() {
   _thread_has_focus = true;
-  m_client.ReportInputMethodStatus(_profile_active);
+  _ReportInputMethodStatus(_profile_active);
   std::wstring _ToggleImeOnOpenClose{};
   RegGetStringValue(HKEY_CURRENT_USER, L"Software\\Moonkit\\IME",
                     L"ToggleImeOnOpenClose", _ToggleImeOnOpenClose);
@@ -194,7 +194,7 @@ STDMETHODIMP WeaselTSF::OnSetThreadFocus() {
 }
 STDMETHODIMP WeaselTSF::OnKillThreadFocus() {
   _thread_has_focus = false;
-  m_client.ReportInputMethodStatus(false);
+  _ReportInputMethodStatus(false);
   _AbortComposition();
   return S_OK;
 }
@@ -241,7 +241,7 @@ STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
     return S_OK;
   }
 
-  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  _ReportInputMethodStatus(_profile_active && _thread_has_focus);
   if (IsEqualCLSID(clsid, c_clsidTextService) && isActivated) {
     _ShowLanguageBar(TRUE);
     _UpdateLanguageBar(_status);
@@ -250,6 +250,16 @@ STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
     _ShowLanguageBar(FALSE);
   }
   return S_OK;
+}
+
+void WeaselTSF::_ReportInputMethodStatus(bool active) {
+  m_client.ReportInputMethodStatus(active);
+  if (_pLangBarButton)
+    _pLangBarButton->SetStatusHeartbeat(active);
+}
+
+void WeaselTSF::_SendInputMethodStatus() {
+  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
 }
 
 void WeaselTSF::_Reconnect() {
@@ -261,7 +271,7 @@ void WeaselTSF::_Reconnect() {
   if (ok) {
     _UpdateLanguageBar(_status);
   }
-  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  _ReportInputMethodStatus(_profile_active && _thread_has_focus);
 }
 
 static unsigned int retry = 0;
@@ -272,6 +282,7 @@ bool WeaselTSF::_EnsureServerConnected() {
     retry++;
     if (retry >= 6) {
       HANDLE hMutex = CreateMutex(NULL, TRUE, L"WeaselDeployerExclusiveMutex");
+      const DWORD mutex_error = GetLastError();
       const auto count_server_process = []() -> int {
         int count = 0;
         HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -288,15 +299,12 @@ bool WeaselTSF::_EnsureServerConnected() {
         CloseHandle(snap);
         return count;
       };
-      if (!m_client.Echo() && GetLastError() != ERROR_ALREADY_EXISTS &&
+      if (!m_client.Echo() && mutex_error != ERROR_ALREADY_EXISTS &&
           !count_server_process()) {
         std::wstring dir = _GetRootDir();
-        std::thread th([dir, this]() {
+        std::thread th([dir]() {
           ShellExecuteW(NULL, L"open", (dir + L"\\start_service.bat").c_str(),
                         NULL, dir.c_str(), SW_HIDE);
-          // wait 500ms, then reconnect
-          std::this_thread::sleep_for(std::chrono::milliseconds(500));
-          _Reconnect();
         });
         th.detach();
       }

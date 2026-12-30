@@ -859,8 +859,10 @@ LRESULT CSystemTray::OnTrayNotification(WPARAM wParam, LPARAM lParam) {
         return 0;
 
       HMENU hSubMenu = ::GetSubMenu(hMenu, 0);
-      if (!hSubMenu)
+      if (!hSubMenu) {
+        DestroyMenu(hMenu);
         return 0;
+      }
       uItem = ::GetMenuItemID(hSubMenu, m_DefaultMenuItemID);
 
       DestroyMenu(hMenu);
@@ -898,7 +900,7 @@ LRESULT PASCAL CSystemTray::WindowProc(HWND hWnd,
     return pTrayIcon->OnTimer(static_cast<UINT>(wParam));
 
   // Settings changed
-  if (message == WM_SETTINGCHANGE && wParam == pTrayIcon->GetTimerID())
+  if (message == WM_SETTINGCHANGE)
     return pTrayIcon->OnSettingChange(static_cast<UINT>(wParam), (LPCTSTR)lParam);
 
   // Is the message from the icon for this TrayIcon?

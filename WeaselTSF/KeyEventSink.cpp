@@ -5,10 +5,6 @@
 #include "CandidateList.h"
 #include "LanguageBar.h"
 
-static weasel::KeyEvent prevKeyEvent;
-static BOOL prevfEaten = FALSE;
-static int keyCountToSimulate = 0;
-
 void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
   // when _IsKeyboardDisabled don't eat the key,
   // when keyboard closable and keyboard closed, don't eat the key
@@ -35,12 +31,20 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
       else if (ke.keycode == ibus::Down)
         ke.keycode = ibus::Up;
     }
-    if (!keyCountToSimulate)
+    const bool skipSynthetic =
+        _keyCountToSimulate > 0 && ke.keycode == ibus::Caps_Lock;
+    if (skipSynthetic) {
+      // Skip synthetic Caps Lock events inserted by SendInput; keep them
+      // consumed so the host never sees duplicate key events.
+      *pfEaten = TRUE;
+    } else {
       *pfEaten = (BOOL)m_client.ProcessKeyEvent(ke);
+    }
 
     if (ke.keycode == ibus::Caps_Lock) {
-      if (prevKeyEvent.keycode == ibus::Caps_Lock && prevfEaten == TRUE &&
-          (ke.mask & ibus::RELEASE_MASK) && (!keyCountToSimulate)) {
+      if (!skipSynthetic && _prevKeyEvent.keycode == ibus::Caps_Lock &&
+          _prevfEaten == TRUE && (ke.mask & ibus::RELEASE_MASK) &&
+          (!_keyCountToSimulate)) {
         if ((GetKeyState(VK_CAPITAL) & 0x01)) {
           if (_committed || (!*pfEaten && _status.composing)) {
             INPUT inputs[2];
@@ -53,7 +57,7 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
             if (sent > 0) {
               // The current key event consumes one count below; skip each
               // synthetic event actually inserted by SendInput.
-              keyCountToSimulate = static_cast<int>(sent) + 1;
+              _keyCountToSimulate = static_cast<int>(sent) + 1;
               // The inserted Caps key-down reverses the state seen by the real
               // key-up, even when SendInput inserts only part of the pair.
               _SyncCapsLockState((ke.mask & ibus::LOCK_MASK) == 0);
@@ -62,19 +66,24 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
         }
         *pfEaten = TRUE;
       }
-      if (keyCountToSimulate)
-        keyCountToSimulate--;
+      if (_keyCountToSimulate)
+        _keyCountToSimulate--;
       // 大写锁定状态变化时刷新语言栏图标（中/英/A 三态）
       if (_pLangBarButton)
         _pLangBarButton->UpdateWeaselStatus(_status);
     }
 
-    prevfEaten = *pfEaten;
-    prevKeyEvent = ke;
+    _prevfEaten = *pfEaten;
+    _prevKeyEvent = ke;
   }
 }
 
 STDMETHODIMP WeaselTSF::OnSetFocus(BOOL fForeground) {
+  // A synthetic Caps Lock sequence may be lost when focus changes; do not let
+  // a stale counter swallow the next real key events.
+  _keyCountToSimulate = 0;
+  _prevKeyEvent = weasel::KeyEvent();
+  _prevfEaten = FALSE;
   if (fForeground) {
     m_client.FocusIn();
     _SyncCapsLockState((GetKeyState(VK_CAPITAL) & 0x01) != 0);

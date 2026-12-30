@@ -34,12 +34,14 @@ class CLangBarItemButton : public ITfLangBarItemButton, public ITfSource {
 
   void UpdateWeaselStatus(weasel::Status stat);
   void SetLangbarStatus(DWORD dwStatus, BOOL fSet);
+  void SetStatusHeartbeat(bool enable);
 
  private:
   static LRESULT CALLBACK ThemeWindowProc(HWND hwnd, UINT message,
                                           WPARAM wParam, LPARAM lParam);
   HWND _themeWindow = nullptr;
   std::wstring _themeWindowClass;
+  bool _heartbeatActive = false;
   GUID _guid;
   com_ptr<WeaselTSF> _pTextService;
   com_ptr<ITfLangBarItemSink> _pLangBarItemSink;

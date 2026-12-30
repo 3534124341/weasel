@@ -85,20 +85,72 @@ class IMEProfileMonitor {
            wcscmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0;
   }
 
+  static bool IsShellWindowProcess(DWORD process_id) {
+    if (!process_id)
+      return false;
+    HANDLE process =
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
+    if (!process)
+      return false;
+    WCHAR path[MAX_PATH] = {};
+    DWORD size = _countof(path);
+    bool shell = false;
+    if (QueryFullProcessImageNameW(process, 0, path, &size)) {
+      const WCHAR* name = wcsrchr(path, L'\\');
+      name = name ? name + 1 : path;
+      shell = _wcsicmp(name, L"SearchHost.exe") == 0 ||
+              _wcsicmp(name, L"StartMenuExperienceHost.exe") == 0 ||
+              _wcsicmp(name, L"ShellExperienceHost.exe") == 0 ||
+              _wcsicmp(name, L"LockApp.exe") == 0 ||
+              _wcsicmp(name, L"TextInputHost.exe") == 0;
+    }
+    CloseHandle(process);
+    return shell;
+  }
+
+  struct ActiveWindowSearch {
+    const std::set<DWORD>* threads;
+    bool found;
+  };
+  static BOOL CALLBACK FindActiveChild(HWND hwnd, LPARAM lParam) {
+    auto* search = reinterpret_cast<ActiveWindowSearch*>(lParam);
+    DWORD process_id = 0;
+    DWORD thread_id = GetWindowThreadProcessId(hwnd, &process_id);
+    if (thread_id && search->threads->count(thread_id)) {
+      search->found = true;
+      return FALSE;
+    }
+    return TRUE;
+  }
+  bool IsWindowActive(HWND hwnd) const {
+    if (!hwnd)
+      return false;
+    DWORD process_id = 0;
+    DWORD thread_id = GetWindowThreadProcessId(hwnd, &process_id);
+    if (thread_id && m_active_threads.count(thread_id))
+      return true;
+    // UWP apps host their visible frame in ApplicationFrameHost; the text
+    // service can report from a child CoreWindow thread in the app process.
+    ActiveWindowSearch search{&m_active_threads, false};
+    EnumChildWindows(hwnd, FindActiveChild, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+  }
+
   void Update() {
     HWND foreground = GetForegroundWindow();
     DWORD process_id = 0;
-    DWORD thread_id = GetWindowThreadProcessId(foreground, &process_id);
+    GetWindowThreadProcessId(foreground, &process_id);
+    const bool active = IsWindowActive(foreground);
     // Explorer can take focus on button-down, before the tray callback even
     // arrives. Removing the icon here loses button-up, which opens the menu.
     // Keep recording TSF reports, but preserve visibility throughout the
-    // taskbar/overflow interaction and the server's popup menu.
-    if (process_id == GetCurrentProcessId() || IsTaskbarWindow(foreground)) {
+    // taskbar/overflow interaction, shell flyouts and the server's popup menu.
+    if (process_id == GetCurrentProcessId() || IsTaskbarWindow(foreground) ||
+        (!active && IsShellWindowProcess(process_id))) {
       m_hide_after = 0;
       return;
     }
 
-    const bool active = thread_id && m_active_threads.count(thread_id);
     if (active) {
       m_hide_after = 0;
     } else if (m_visible) {
@@ -106,10 +158,16 @@ class IMEProfileMonitor {
       // next focus-in. Recheck on the existing timer; never delay activation.
       const ULONGLONG now = GetTickCount64();
       if (!m_hide_after)
-        m_hide_after = now + 250;
+        m_hide_after = now + 600;
       if (now < m_hide_after)
         return;
       m_hide_after = 0;
+    } else {
+      return;
+    }
+    if (m_visible == active) {
+      m_hide_after = 0;
+      return;
     }
     m_visible = active;
     m_callback(active);

@@ -122,10 +122,14 @@ LRESULT ServerImpl::OnCommand(UINT uMsg,
   UINT uID = LOWORD(wParam);
   switch (uID) {
     case ID_WEASELTRAY_ENABLE_ASCII:
-      m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode", true);
+      if (m_pRequestHandler)
+        m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode",
+                                     true);
       return 0;
     case ID_WEASELTRAY_DISABLE_ASCII:
-      m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode", false);
+      if (m_pRequestHandler)
+        m_pRequestHandler->SetOption(static_cast<DWORD>(lParam), "ascii_mode",
+                                     false);
       return 0;
     default:;
   }

@@ -75,6 +75,11 @@ HRESULT CCompartmentEventSink::_Unadvise() {
   HRESULT hr = S_OK;
   ITfSource* pSource = nullptr;
 
+  if (!_compartment || !_cookie) {
+    _compartment = nullptr;
+    _cookie = 0;
+    return hr;
+  }
   hr = _compartment->QueryInterface(IID_ITfSource, (void**)&pSource);
   if (SUCCEEDED(hr)) {
     hr = pSource->UnadviseSink(_cookie);
@@ -161,12 +166,12 @@ BOOL WeaselTSF::_IsKeyboardOpen() {
 
 HRESULT WeaselTSF::_SetKeyboardOpen(BOOL fOpen) {
   HRESULT hr = E_FAIL;
-  com_ptr<ITfCompartmentMgr> pCompMgr;
+  com_ptr<ITfCompartmentMgr> pComMgr;
 
-  if (_pThreadMgr->QueryInterface(&pCompMgr) == S_OK) {
-    ITfCompartment* pCompartment;
-    if (pCompMgr->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE,
-                                 &pCompartment) == S_OK) {
+  if (_pThreadMgr->QueryInterface(&pComMgr) == S_OK) {
+    com_ptr<ITfCompartment> pCompartment;
+    if (pComMgr->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE,
+                                &pCompartment) == S_OK) {
       VARIANT var;
       var.vt = VT_I4;
       var.lVal = fOpen;
@@ -181,7 +186,7 @@ HRESULT WeaselTSF::_GetCompartmentDWORD(DWORD& value, const GUID guid) {
   HRESULT hr = E_FAIL;
   com_ptr<ITfCompartmentMgr> pComMgr;
   if (_pThreadMgr->QueryInterface(&pComMgr) == S_OK) {
-    ITfCompartment* pCompartment;
+    ITfCompartment* pCompartment = nullptr;
     if (pComMgr->GetCompartment(guid, &pCompartment) == S_OK) {
       VARIANT var;
       if (pCompartment->GetValue(&var) == S_OK) {
@@ -190,24 +195,24 @@ HRESULT WeaselTSF::_GetCompartmentDWORD(DWORD& value, const GUID guid) {
         else
           hr = S_FALSE;
       }
+      pCompartment->Release();
     }
-    pCompartment->Release();
   }
   return hr;
 }
 
 HRESULT WeaselTSF::_SetCompartmentDWORD(const DWORD& value, const GUID guid) {
-  HRESULT hr = S_OK;
+  HRESULT hr = E_FAIL;
   com_ptr<ITfCompartmentMgr> pComMgr;
   if (_pThreadMgr->QueryInterface(&pComMgr) == S_OK) {
-    ITfCompartment* pCompartment;
+    ITfCompartment* pCompartment = nullptr;
     if (pComMgr->GetCompartment(guid, &pCompartment) == S_OK) {
       VARIANT var;
       var.vt = VT_I4;
       var.lVal = value;
       hr = pCompartment->SetValue(_tfClientId, &var);
+      pCompartment->Release();
     }
-    pCompartment->Release();
   }
   return hr;
 }

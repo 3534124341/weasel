@@ -318,11 +318,21 @@ program_files:
 user_dir_ready:
   CreateDirectory "$R3"
   SetOutPath "$R3"
-  File "data\default.custom.yaml"
-  File "data\weasel.custom.yaml"
-  File "data\moonkit.schema.yaml"
-  File "data\moonkit.dict.yaml"
-  File "data\custom_phrase.txt"
+  ${IfNot} ${FileExists} "$R3\default.custom.yaml"
+    File "data\default.custom.yaml"
+  ${EndIf}
+  ${IfNot} ${FileExists} "$R3\weasel.custom.yaml"
+    File "data\weasel.custom.yaml"
+  ${EndIf}
+  ${IfNot} ${FileExists} "$R3\moonkit.schema.yaml"
+    File "data\moonkit.schema.yaml"
+  ${EndIf}
+  ${IfNot} ${FileExists} "$R3\moonkit.dict.yaml"
+    File "data\moonkit.dict.yaml"
+  ${EndIf}
+  ${IfNot} ${FileExists} "$R3\custom_phrase.txt"
+    File "data\custom_phrase.txt"
+  ${EndIf}
   SetOutPath $INSTDIR
 
   ; run as user...

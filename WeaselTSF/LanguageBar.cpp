@@ -88,8 +88,10 @@ CLangBarItemButton::CLangBarItemButton(com_ptr<WeaselTSF> pTextService,
 }
 
 CLangBarItemButton::~CLangBarItemButton() {
-  if (_themeWindow)
+  if (_themeWindow) {
+    KillTimer(_themeWindow, 2);
     DestroyWindow(_themeWindow);
+  }
   if (!_themeWindowClass.empty())
     UnregisterClassW(_themeWindowClass.c_str(), g_hInst);
   DllRelease();
@@ -105,6 +107,13 @@ LRESULT CALLBACK CLangBarItemButton::ThemeWindowProc(HWND hwnd, UINT message,
   }
   auto self = reinterpret_cast<CLangBarItemButton*>(
       GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+  if (self && message == WM_TIMER && wParam == 2) {
+    // Re-report activation periodically so a restarted server learns about
+    // already-focused clients without waiting for the next key event.
+    if (self->_pTextService)
+      self->_pTextService->_SendInputMethodStatus();
+    return 0;
+  }
   if (self && (message == WM_SETTINGCHANGE || message == WM_THEMECHANGED) &&
       self->_pLangBarItemSink) {
     self->_pLangBarItemSink->OnUpdate(TF_LBI_ICON);
@@ -356,6 +365,18 @@ void CLangBarItemButton::SetLangbarStatus(DWORD dwStatus, BOOL fSet) {
   return;
 }
 
+void CLangBarItemButton::SetStatusHeartbeat(bool enable) {
+  if (!_themeWindow || enable == _heartbeatActive)
+    return;
+  if (enable) {
+    if (SetTimer(_themeWindow, 2, 1000, NULL))
+      _heartbeatActive = true;
+  } else {
+    KillTimer(_themeWindow, 2);
+    _heartbeatActive = false;
+  }
+}
+
 std::wstring WeaselTSF::_GetRootDir() {
   std::wstring dir{};
   RegGetStringValue(HKEY_LOCAL_MACHINE, GetMoonkitRegName(), L"MoonkitRoot", dir);
@@ -474,17 +495,21 @@ void WeaselTSF::_UninitLanguageBar() {
 void WeaselTSF::_UpdateLanguageBar(weasel::Status stat) {
   if (!_pLangBarButton)
     return;
-  DWORD flags;
-  _GetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
-  if (stat.ascii_mode)
-    flags &= (~TF_CONVERSIONMODE_NATIVE);
-  else
-    flags |= TF_CONVERSIONMODE_NATIVE;
-  if (stat.full_shape)
-    flags |= TF_CONVERSIONMODE_FULLSHAPE;
-  else
-    flags &= (~TF_CONVERSIONMODE_FULLSHAPE);
-  _SetCompartmentDWORD(flags, GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
+  DWORD flags = 0;
+  if (SUCCEEDED(
+          _GetCompartmentDWORD(flags,
+                               GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION))) {
+    if (stat.ascii_mode)
+      flags &= (~TF_CONVERSIONMODE_NATIVE);
+    else
+      flags |= TF_CONVERSIONMODE_NATIVE;
+    if (stat.full_shape)
+      flags |= TF_CONVERSIONMODE_FULLSHAPE;
+    else
+      flags &= (~TF_CONVERSIONMODE_FULLSHAPE);
+    _SetCompartmentDWORD(flags,
+                         GUID_COMPARTMENT_KEYBOARD_INPUTMODE_CONVERSION);
+  }
 
   _pLangBarButton->UpdateWeaselStatus(stat);
 }

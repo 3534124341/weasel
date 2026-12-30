@@ -1218,7 +1218,9 @@ void LoadWeaselUIStyle(RimeConfig* config,
                                   style.align_type);
   _RimeGetBool(config, "style/display_tray_icon", initialize,
                style.display_tray_icon);
-  _RimeGetBool(config, "style/show_langbar_text", initialize,
+  if (initialize)
+    style.show_langbar_text = true;
+  _RimeGetBool(config, "style/show_langbar_text", false,
                style.show_langbar_text);
   _RimeGetBool(config, "style/ascii_tip_follow_cursor", initialize,
                style.ascii_tip_follow_cursor);

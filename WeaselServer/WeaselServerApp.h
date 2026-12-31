@@ -51,10 +51,13 @@ class IMEProfileMonitor {
               "TSF report: thread=%lu pid=%lu proc=%s active=%d", thread_id,
               process_id, proc_name_utf8, static_cast<int>(active));
     WeaselTraceLog(message);
-    if (active)
+    if (active) {
       m_active_threads.insert(thread_id);
-    else
+      m_inactive_threads.erase(thread_id);
+    } else {
       m_active_threads.erase(thread_id);
+      m_inactive_threads.insert(thread_id);
+    }
     Update();
   }
  private:
@@ -135,75 +138,103 @@ class IMEProfileMonitor {
            _wcsicmp(name.c_str(), L"MoonkitSetup.exe") == 0;
   }
 
+  enum class ThreadState { Unknown, Active, Inactive };
   struct ActiveWindowSearch {
-    const std::set<DWORD>* threads;
-    bool found;
+    const std::set<DWORD>* active;
+    const std::set<DWORD>* inactive;
+    ThreadState state;
   };
   static BOOL CALLBACK FindActiveChild(HWND hwnd, LPARAM lParam) {
     auto* search = reinterpret_cast<ActiveWindowSearch*>(lParam);
     DWORD process_id = 0;
     DWORD thread_id = GetWindowThreadProcessId(hwnd, &process_id);
-    if (thread_id && search->threads->count(thread_id)) {
-      search->found = true;
+    if (thread_id && search->active->count(thread_id)) {
+      search->state = ThreadState::Active;
       return FALSE;
+    }
+    if (search->state == ThreadState::Unknown && thread_id &&
+        search->inactive->count(thread_id)) {
+      search->state = ThreadState::Inactive;
     }
     return TRUE;
   }
-  bool IsWindowActive(HWND hwnd) const {
+  ThreadState ClassifyWindow(HWND hwnd) const {
     if (!hwnd)
-      return false;
+      return ThreadState::Unknown;
     DWORD process_id = 0;
     DWORD thread_id = GetWindowThreadProcessId(hwnd, &process_id);
     if (thread_id && m_active_threads.count(thread_id))
-      return true;
+      return ThreadState::Active;
+    ThreadState state = (thread_id && m_inactive_threads.count(thread_id))
+                            ? ThreadState::Inactive
+                            : ThreadState::Unknown;
     // UWP apps host their visible frame in ApplicationFrameHost; the text
     // service can report from a child CoreWindow thread in the app process.
-    ActiveWindowSearch search{&m_active_threads, false};
+    ActiveWindowSearch search{&m_active_threads, &m_inactive_threads, state};
     EnumChildWindows(hwnd, FindActiveChild, reinterpret_cast<LPARAM>(&search));
-    return search.found;
+    return search.state;
   }
 
   void Update() {
     HWND foreground = GetForegroundWindow();
     DWORD process_id = 0;
     GetWindowThreadProcessId(foreground, &process_id);
-    const bool active = IsWindowActive(foreground);
+    const ThreadState state = ClassifyWindow(foreground);
+    const bool active = state == ThreadState::Active;
     // Explorer can take focus on button-down, before the tray callback even
     // arrives. Removing the icon here loses button-up, which opens the menu.
     // Keep recording TSF reports, but preserve visibility throughout the
     // taskbar/overflow interaction, shell flyouts and the server's popup menu.
     if (process_id == GetCurrentProcessId() || IsTaskbarWindow(foreground) ||
-        (!active && (IsShellWindowProcess(process_id) ||
-                     IsMoonkitDialogProcess(process_id)))) {
+        (state != ThreadState::Active &&
+         (IsShellWindowProcess(process_id) ||
+          IsMoonkitDialogProcess(process_id)))) {
+      m_hide_after = 0;
+      return;
+    }
+    // No report for this foreground thread yet (e.g. a browser page without
+    // an active text field): preserve the last known visibility instead of
+    // treating it as another input method.
+    if (state == ThreadState::Unknown) {
+      m_show_after = 0;
       m_hide_after = 0;
       return;
     }
 
+    const ULONGLONG now = GetTickCount64();
     if (active) {
       m_hide_after = 0;
-    } else if (m_visible) {
-      // A focus-out report or a transient NULL foreground can precede the
-      // next focus-in. Recheck on the existing timer; never delay activation.
-      const ULONGLONG now = GetTickCount64();
-      if (!m_hide_after)
-        m_hide_after = now + 600;
-      if (now < m_hide_after)
-        return;
-      m_hide_after = 0;
-    } else {
+      if (!m_visible) {
+        // Give the system input indicator a moment to switch over before
+        // showing our own mode icon, avoiding two status icons overlapping.
+        if (!m_show_after)
+          m_show_after = now + 200;
+        if (now < m_show_after)
+          return;
+        m_show_after = 0;
+        m_visible = true;
+        m_callback(true);
+      } else {
+        m_show_after = 0;
+      }
       return;
     }
-    if (m_visible == active) {
-      m_hide_after = 0;
-      return;
+
+    // Explicitly reported as another input method/profile: hide immediately
+    // so it never overlaps with the other IME's indicator.
+    m_show_after = 0;
+    m_hide_after = 0;
+    if (m_visible) {
+      m_visible = false;
+      m_callback(false);
     }
-    m_visible = active;
-    m_callback(active);
   }
   bool m_visible = false;
   ULONGLONG m_hide_after = 0;
+  ULONGLONG m_show_after = 0;
   Callback m_callback;
   std::set<DWORD> m_active_threads;
+  std::set<DWORD> m_inactive_threads;
   HWND m_hwnd = NULL;
 };
 

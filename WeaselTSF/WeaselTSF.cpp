@@ -198,7 +198,7 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
                       GetCurrentThreadId();
   if (!_own_ui_host) {
     _EnsureServerConnected();
-    _ReportInputMethodStatus(_thread_has_focus);
+    _ReportInputMethodStatus(_profile_active);
   }
 
   return S_OK;
@@ -224,7 +224,6 @@ STDMETHODIMP WeaselTSF::OnKillThreadFocus() {
   if (_own_ui_host)
     return S_OK;
   _thread_has_focus = false;
-  _ReportInputMethodStatus(false);
   _AbortComposition();
   return S_OK;
 }
@@ -274,7 +273,7 @@ STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
   if (_own_ui_host)
     return S_OK;
 
-  _ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  _ReportInputMethodStatus(_profile_active);
   if (IsEqualCLSID(clsid, c_clsidTextService) && isActivated) {
     _ShowLanguageBar(TRUE);
     _UpdateLanguageBar(_status);
@@ -296,7 +295,7 @@ void WeaselTSF::_ReportInputMethodStatus(bool active) {
 void WeaselTSF::_SendInputMethodStatus() {
   if (_own_ui_host)
     return;
-  m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  _ReportInputMethodStatus(_profile_active);
 }
 
 void WeaselTSF::_Reconnect() {
@@ -310,7 +309,7 @@ void WeaselTSF::_Reconnect() {
   if (ok) {
     _UpdateLanguageBar(_status);
   }
-  _ReportInputMethodStatus(_profile_active && _thread_has_focus);
+  _ReportInputMethodStatus(_profile_active);
 }
 
 static unsigned int retry = 0;

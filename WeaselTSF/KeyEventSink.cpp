@@ -6,6 +6,10 @@
 #include "LanguageBar.h"
 
 void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
+  if (_own_ui_host) {
+    *pfEaten = FALSE;
+    return;
+  }
   // when _IsKeyboardDisabled don't eat the key,
   // when keyboard closable and keyboard closed, don't eat the key
   if ((_isToOpenClose && !_IsKeyboardOpen()) || _IsKeyboardDisabled()) {
@@ -45,7 +49,7 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
       if (!skipSynthetic && _prevKeyEvent.keycode == ibus::Caps_Lock &&
           _prevfEaten == TRUE && (ke.mask & ibus::RELEASE_MASK) &&
           (!_keyCountToSimulate)) {
-        if ((GetKeyState(VK_CAPITAL) & 0x01)) {
+        if (QueryCapsLockState()) {
           if (_committed || (!*pfEaten && _status.composing)) {
             INPUT inputs[2];
             inputs[0].type = INPUT_KEYBOARD;
@@ -79,6 +83,8 @@ void WeaselTSF::_ProcessKeyEvent(WPARAM wParam, LPARAM lParam, BOOL* pfEaten) {
 }
 
 STDMETHODIMP WeaselTSF::OnSetFocus(BOOL fForeground) {
+  if (_own_ui_host)
+    return S_OK;
   // A synthetic Caps Lock sequence may be lost when focus changes; do not let
   // a stale counter swallow the next real key events.
   _keyCountToSimulate = 0;
@@ -86,7 +92,7 @@ STDMETHODIMP WeaselTSF::OnSetFocus(BOOL fForeground) {
   _prevfEaten = FALSE;
   if (fForeground) {
     m_client.FocusIn();
-    _SyncCapsLockState((GetKeyState(VK_CAPITAL) & 0x01) != 0);
+    _SyncCapsLockState(QueryCapsLockState());
   } else {
     m_client.FocusOut();
     _AbortComposition();

@@ -160,6 +160,7 @@ class WeaselTSF : public ITfTextInputProcessorEx,
                         bool* const next,
                         bool* const scroll_next);
 
+  static bool QueryCapsLockState();
  private:
   /* ui callback functions private */
   void _SelectCandidateOnCurrentPage(const size_t index);
@@ -239,6 +240,7 @@ class WeaselTSF : public ITfTextInputProcessorEx,
   weasel::Status _status;
   bool _profile_active = false;
   bool _thread_has_focus = false;
+  bool _own_ui_host = false;
   weasel::KeyEvent _prevKeyEvent;
   BOOL _prevfEaten = FALSE;
   int _keyCountToSimulate = 0;

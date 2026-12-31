@@ -50,6 +50,55 @@ std::filesystem::path UserDataSyncDir(RimeApi* rime) {
   return std::filesystem::path(u8tow(dir));
 }
 
+bool SwitchUserDataDir(const std::wstring& old_dir,
+                       const std::wstring& new_dir,
+                       bool migrate) {
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  const fs::path old_path(old_dir);
+  const fs::path new_path(new_dir);
+
+  fs::create_directories(new_path, ec);
+  if (ec)
+    return false;
+
+  if (migrate && fs::exists(old_path, ec) &&
+      fs::is_directory(old_path, ec)) {
+    fs::copy(old_path, new_path,
+             fs::copy_options::recursive | fs::copy_options::skip_existing,
+             ec);
+    if (ec)
+      return false;
+  }
+
+  HKEY key = nullptr;
+  if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Moonkit\\IME", 0, nullptr,
+                      0, KEY_SET_VALUE, nullptr, &key,
+                      nullptr) != ERROR_SUCCESS)
+    return false;
+  const DWORD bytes =
+      static_cast<DWORD>((new_dir.size() + 1) * sizeof(wchar_t));
+  const LSTATUS status =
+      RegSetValueExW(key, L"RimeUserDir", 0, REG_SZ,
+                     reinterpret_cast<const BYTE*>(new_dir.c_str()), bytes);
+  RegCloseKey(key);
+  return status == ERROR_SUCCESS;
+}
+
+void RestartServerProcess() {
+  std::wstring root;
+  const wchar_t* reg_key =
+      is_wow64() ? L"Software\\WOW6432Node\\Moonkit\\IME"
+                 : L"Software\\Moonkit\\IME";
+  if (RegGetStringValue(HKEY_LOCAL_MACHINE, reg_key, L"MoonkitRoot", root) !=
+          ERROR_SUCCESS ||
+      root.empty())
+    return;
+  const std::wstring exe = root + L"\\MoonkitServer.exe";
+  ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, root.c_str(),
+                SW_SHOWNORMAL);
+}
+
 }  // namespace
 
 static void CreateFileIfNotExist(std::string filename) {
@@ -171,17 +220,31 @@ int Configurator::RunSettings() {
   }
 
   MoonkitSettingsDialog dialog(&ui_style_settings, switcher_settings);
+  const std::wstring old_user_dir = WeaselUserDataPath().wstring();
   int ret = 0;
   if (dialog.DoModal() == IDOK) {
-    if (dialog.schemas_modified() &&
-        !api->save_settings(switcher_custom)) {
-      ret = 1;
+    const bool apply_page_changes =
+        !dialog.user_dir_changed() || dialog.migrate_user_data();
+    if (apply_page_changes) {
+      if (dialog.schemas_modified() &&
+          !api->save_settings(switcher_custom)) {
+        ret = 1;
+      }
+      if (ret == 0 && !api->save_settings(style_custom))
+        ret = 1;
     }
-    if (ret == 0 && !api->save_settings(style_custom))
-      ret = 1;
     if (ret != 0) {
       MessageBoxW(NULL, L"保存设置失败。", L"Moonkit 设置",
                   MB_ICONWARNING | MB_OK);
+    } else if (dialog.user_dir_changed()) {
+      if (!SwitchUserDataDir(old_user_dir, dialog.new_user_dir(),
+                             dialog.migrate_user_data())) {
+        MessageBoxW(NULL, L"切换用户目录失败。", L"Moonkit 设置",
+                    MB_ICONWARNING | MB_OK);
+        ret = 1;
+      } else {
+        RestartServerProcess();
+      }
     } else {
       ret = UpdateWorkspace(false);
     }

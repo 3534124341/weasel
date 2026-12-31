@@ -66,6 +66,7 @@
 #define IDC_SETTINGS_USERDIR            1024
 #define IDC_SETTINGS_VERSION            1025
 #define IDC_SETTINGS_USERDIR_OPEN       1026
+#define IDC_SETTINGS_USERDIR_BROWSE     1027
 
 #define IDD_DIALOG_FONT          1999
 #define IDC_CBB_FONTPICKER       2000
@@ -89,7 +90,7 @@
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        161
 #define _APS_NEXT_COMMAND_VALUE         32771
-#define _APS_NEXT_CONTROL_VALUE         1027
+#define _APS_NEXT_CONTROL_VALUE         1028
 #define _APS_NEXT_SYMED_VALUE           110
 #endif
 #endif

@@ -20,6 +20,26 @@ static void error_message(const WCHAR* msg) {
   }
 }
 
+static bool IsOwnSettingsHostProcess() {
+  WCHAR path[MAX_PATH] = {};
+  if (!GetModuleFileNameW(nullptr, path, _countof(path)))
+    return false;
+  const WCHAR* name = wcsrchr(path, L'\\');
+  name = name ? name + 1 : path;
+  return _wcsicmp(name, L"MoonkitDeployer.exe") == 0 ||
+         _wcsicmp(name, L"MoonkitSetup.exe") == 0;
+}
+
+
+bool WeaselTSF::QueryCapsLockState() {
+  bool locked = false;
+  std::thread probe([&locked]() {
+    locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  });
+  probe.join();
+  return locked;
+}
+
 WeaselTSF::WeaselTSF() {
   _cRef = 1;
 
@@ -102,7 +122,8 @@ STDMETHODIMP WeaselTSF::Activate(ITfThreadMgr* pThreadMgr,
 STDMETHODIMP WeaselTSF::Deactivate() {
   _profile_active = false;
   _ReportInputMethodStatus(false);
-  m_client.EndSession();
+  if (!_own_ui_host)
+    m_client.EndSession();
 
   _UninitThreadFocusSink();
 
@@ -134,6 +155,7 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
   LoadWeaselLogLevelFromRegistry();
   com_ptr<ITfDocumentMgr> pDocMgrFocus;
   _activateFlags = dwFlags;
+  _own_ui_host = IsOwnSettingsHostProcess();
 
   _pThreadMgr = pThreadMgr;
   _tfClientId = tfClientId;
@@ -158,8 +180,10 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
   if (!_InitPreservedKey())
     goto ExitError;
 
-  if (!_InitLanguageBar())
-    goto ExitError;
+  if (!_own_ui_host) {
+    if (!_InitLanguageBar())
+      goto ExitError;
+  }
 
   if (!_IsKeyboardOpen())
     _SetKeyboardOpen(TRUE);
@@ -172,8 +196,10 @@ STDMETHODIMP WeaselTSF::ActivateEx(ITfThreadMgr* pThreadMgr,
   _profile_active = true;
   _thread_has_focus = GetWindowThreadProcessId(GetForegroundWindow(), NULL) ==
                       GetCurrentThreadId();
-  _EnsureServerConnected();
-  _ReportInputMethodStatus(_thread_has_focus);
+  if (!_own_ui_host) {
+    _EnsureServerConnected();
+    _ReportInputMethodStatus(_thread_has_focus);
+  }
 
   return S_OK;
 
@@ -183,16 +209,20 @@ ExitError:
 }
 
 STDMETHODIMP WeaselTSF::OnSetThreadFocus() {
+  if (_own_ui_host)
+    return S_OK;
   _thread_has_focus = true;
   _ReportInputMethodStatus(_profile_active);
   std::wstring _ToggleImeOnOpenClose{};
   RegGetStringValue(HKEY_CURRENT_USER, L"Software\\Moonkit\\IME",
                     L"ToggleImeOnOpenClose", _ToggleImeOnOpenClose);
   _isToOpenClose = (_ToggleImeOnOpenClose == L"yes");
-  _SyncCapsLockState((GetKeyState(VK_CAPITAL) & 0x01) != 0);
+  _SyncCapsLockState(QueryCapsLockState());
   return S_OK;
 }
 STDMETHODIMP WeaselTSF::OnKillThreadFocus() {
+  if (_own_ui_host)
+    return S_OK;
   _thread_has_focus = false;
   _ReportInputMethodStatus(false);
   _AbortComposition();
@@ -241,6 +271,9 @@ STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
     return S_OK;
   }
 
+  if (_own_ui_host)
+    return S_OK;
+
   _ReportInputMethodStatus(_profile_active && _thread_has_focus);
   if (IsEqualCLSID(clsid, c_clsidTextService) && isActivated) {
     _ShowLanguageBar(TRUE);
@@ -253,16 +286,22 @@ STDMETHODIMP WeaselTSF::OnActivated(REFCLSID clsid,
 }
 
 void WeaselTSF::_ReportInputMethodStatus(bool active) {
+  if (_own_ui_host)
+    return;
   m_client.ReportInputMethodStatus(active);
   if (_pLangBarButton)
     _pLangBarButton->SetStatusHeartbeat(active);
 }
 
 void WeaselTSF::_SendInputMethodStatus() {
+  if (_own_ui_host)
+    return;
   m_client.ReportInputMethodStatus(_profile_active && _thread_has_focus);
 }
 
 void WeaselTSF::_Reconnect() {
+  if (_own_ui_host)
+    return;
   m_client.Disconnect();
   m_client.Connect(NULL);
   m_client.StartSession();
@@ -277,6 +316,8 @@ void WeaselTSF::_Reconnect() {
 static unsigned int retry = 0;
 
 bool WeaselTSF::_EnsureServerConnected() {
+  if (_own_ui_host)
+    return false;
   if (!m_client.Echo()) {
     _Reconnect();
     retry++;

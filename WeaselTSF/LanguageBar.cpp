@@ -264,7 +264,7 @@ STDMETHODIMP CLangBarItemButton::OnMenuSelect(UINT wID) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
-  const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  const bool caps_locked = WeaselTSF::QueryCapsLockState();
   const bool dark_mode = IsSystemDarkMode();
   if (ascii_mode && caps_locked) {
     *phIcon = (HICON)LoadImageW(g_hInst, MAKEINTRESOURCEW(
@@ -298,7 +298,7 @@ STDMETHODIMP CLangBarItemButton::GetIcon(HICON* phIcon) {
 }
 
 STDMETHODIMP CLangBarItemButton::GetText(BSTR* pbstrText) {
-  const bool caps_locked = (GetKeyState(VK_CAPITAL) & 0x01) != 0;
+  const bool caps_locked = WeaselTSF::QueryCapsLockState();
   const wchar_t* text = L"";
   if (_style.show_langbar_text) {
     if (ascii_mode && caps_locked)
@@ -523,7 +523,7 @@ void WeaselTSF::_UpdateLanguageBar(weasel::Status stat) {
 }
 
 void WeaselTSF::_SyncCapsLockState(bool capsLocked) {
-  if (!m_client.Echo())
+  if (_own_ui_host || !m_client.Echo())
     return;
 
   const UINT capsMask = capsLocked ? ibus::LOCK_MASK : ibus::NULL_MASK;

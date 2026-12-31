@@ -35,9 +35,21 @@ class IMEProfileMonitor {
     }
   }
   void Report(DWORD thread_id, bool active) {
-    char message[128];
-    sprintf_s(message, sizeof(message), "TSF report: thread=%lu active=%d",
-              thread_id, static_cast<int>(active));
+    DWORD process_id = 0;
+    if (HANDLE thread =
+            OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, thread_id)) {
+      process_id = GetProcessIdOfThread(thread);
+      CloseHandle(thread);
+    }
+    std::wstring proc_name;
+    GetProcessBaseName(process_id, &proc_name);
+    char proc_name_utf8[128] = {};
+    WideCharToMultiByte(CP_UTF8, 0, proc_name.c_str(), -1, proc_name_utf8,
+                        sizeof(proc_name_utf8), nullptr, nullptr);
+    char message[256];
+    sprintf_s(message, sizeof(message),
+              "TSF report: thread=%lu pid=%lu proc=%s active=%d", thread_id,
+              process_id, proc_name_utf8, static_cast<int>(active));
     WeaselTraceLog(message);
     if (active)
       m_active_threads.insert(thread_id);
@@ -85,8 +97,8 @@ class IMEProfileMonitor {
            wcscmp(name, L"TopLevelWindowForOverflowXamlIsland") == 0;
   }
 
-  static bool IsShellWindowProcess(DWORD process_id) {
-    if (!process_id)
+  static bool GetProcessBaseName(DWORD process_id, std::wstring* name) {
+    if (!process_id || !name)
       return false;
     HANDLE process =
         OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
@@ -94,18 +106,33 @@ class IMEProfileMonitor {
       return false;
     WCHAR path[MAX_PATH] = {};
     DWORD size = _countof(path);
-    bool shell = false;
+    bool ok = false;
     if (QueryFullProcessImageNameW(process, 0, path, &size)) {
-      const WCHAR* name = wcsrchr(path, L'\\');
-      name = name ? name + 1 : path;
-      shell = _wcsicmp(name, L"SearchHost.exe") == 0 ||
-              _wcsicmp(name, L"StartMenuExperienceHost.exe") == 0 ||
-              _wcsicmp(name, L"ShellExperienceHost.exe") == 0 ||
-              _wcsicmp(name, L"LockApp.exe") == 0 ||
-              _wcsicmp(name, L"TextInputHost.exe") == 0;
+      const WCHAR* base = wcsrchr(path, L'\\');
+      *name = base ? base + 1 : path;
+      ok = true;
     }
     CloseHandle(process);
-    return shell;
+    return ok;
+  }
+
+  static bool IsShellWindowProcess(DWORD process_id) {
+    std::wstring name;
+    if (!GetProcessBaseName(process_id, &name))
+      return false;
+    return _wcsicmp(name.c_str(), L"SearchHost.exe") == 0 ||
+           _wcsicmp(name.c_str(), L"StartMenuExperienceHost.exe") == 0 ||
+           _wcsicmp(name.c_str(), L"ShellExperienceHost.exe") == 0 ||
+           _wcsicmp(name.c_str(), L"LockApp.exe") == 0 ||
+           _wcsicmp(name.c_str(), L"TextInputHost.exe") == 0;
+  }
+
+  static bool IsMoonkitDialogProcess(DWORD process_id) {
+    std::wstring name;
+    if (!GetProcessBaseName(process_id, &name))
+      return false;
+    return _wcsicmp(name.c_str(), L"MoonkitDeployer.exe") == 0 ||
+           _wcsicmp(name.c_str(), L"MoonkitSetup.exe") == 0;
   }
 
   struct ActiveWindowSearch {
@@ -146,7 +173,8 @@ class IMEProfileMonitor {
     // Keep recording TSF reports, but preserve visibility throughout the
     // taskbar/overflow interaction, shell flyouts and the server's popup menu.
     if (process_id == GetCurrentProcessId() || IsTaskbarWindow(foreground) ||
-        (!active && IsShellWindowProcess(process_id))) {
+        (!active && (IsShellWindowProcess(process_id) ||
+                     IsMoonkitDialogProcess(process_id)))) {
       m_hide_after = 0;
       return;
     }

@@ -56,23 +56,18 @@ static bool IsDictionaryCli(int argc, wchar_t* argv[]) {
   return argc > 2 && IsOption(argv[1], L"/dict");
 }
 
-static void DetachGuiConsole() {
-  HWND console = GetConsoleWindow();
-  if (console) {
-    DWORD processes[64] = {0};
-    const DWORD count = GetConsoleProcessList(processes, _countof(processes));
-    if (count == 1 && processes[0] == GetCurrentProcessId()) {
-      ShowWindow(console, SW_HIDE);
-    }
-  }
-  FreeConsole();
+static void AttachCliConsole() {
+  if (!AttachConsole(ATTACH_PARENT_PROCESS))
+    return;
+  FILE* file = nullptr;
+  freopen_s(&file, "CONOUT$", "w", stdout);
+  freopen_s(&file, "CONOUT$", "w", stderr);
+  freopen_s(&file, "CONIN$", "r", stdin);
 }
 
 int wmain(int argc, wchar_t* argv[]) {
-  if (!IsDictionaryCli(argc, argv)) {
-    // The GUI entry points are launched from the tray or Explorer. Detach
-    // from the inherited or newly created console so those paths stay silent.
-    DetachGuiConsole();
+  if (IsDictionaryCli(argc, argv)) {
+    AttachCliConsole();
   }
 
   HINSTANCE hInstance = GetModuleHandle(NULL);
